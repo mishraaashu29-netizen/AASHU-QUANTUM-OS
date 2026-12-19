@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -103,7 +104,7 @@ internal fun SmcChart(data: SmcChartData) {
 @Composable
 private fun LegendDot(color: Color, label: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Canvas(modifier = Modifier.padding(top = 3.dp).height(8.dp).fillMaxWidth(0.08f)) {
+        Canvas(modifier = Modifier.padding(top = 3.dp).size(8.dp)) {
             drawCircle(color, radius = 4f)
         }
         Text(label, color = Color(0xFFCAD7E5), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
