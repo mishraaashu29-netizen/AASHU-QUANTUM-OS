@@ -1,0 +1,148 @@
+"""Persistent SQLite paper-trading ledger. No broker or live order integration."""
+from __future__ import annotations
+
+import json
+import math
+import os
+import sqlite3
+import uuid
+from pathlib import Path
+from typing import Any
+
+from aashu_quantum.quant.paper_execution import execute_paper_order
+from aashu_quantum.risk.gate import PaperOrderRequest, RiskLimits
+
+DEFAULT_STARTING_CASH = 100_000.0
+
+
+class PaperLedger:
+    """Atomic, local-only virtual portfolio and trade journal."""
+
+    def __init__(self, database_path: str | Path | None = None, starting_cash: float = DEFAULT_STARTING_CASH):
+        if isinstance(starting_cash, bool) or not isinstance(starting_cash, (int, float)) or not math.isfinite(starting_cash) or starting_cash <= 0:
+            raise ValueError("starting_cash must be finite and positive")
+        if database_path is None:
+            database_path = os.environ.get("AASHU_QUANTUM_DB", ".aashu_quantum/paper_ledger.sqlite3")
+        self.path = str(database_path)
+        self._memory_connection = None
+        if self.path == ":memory:":
+            self._memory_connection = sqlite3.connect(":memory:", timeout=10.0)
+            self._memory_connection.row_factory = sqlite3.Row
+            self._memory_connection.execute("PRAGMA foreign_keys=ON")
+        else:
+            Path(self.path).expanduser().parent.mkdir(parents=True, exist_ok=True)
+        self.starting_cash = float(starting_cash)
+        self._initialize()
+
+    def _connect(self) -> sqlite3.Connection:
+        if self._memory_connection is not None:
+            return self._memory_connection
+        db = sqlite3.connect(self.path, timeout=10.0)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        return db
+
+    def _initialize(self) -> None:
+        with self._connect() as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS portfolio (
+                id INTEGER PRIMARY KEY CHECK(id=1), cash REAL NOT NULL,
+                equity REAL NOT NULL, day_start_equity REAL NOT NULL,
+                peak_equity REAL NOT NULL, gross_exposure REAL NOT NULL,
+                positions_json TEXT NOT NULL, avg_costs_json TEXT NOT NULL,
+                realized_pnl REAL NOT NULL, fees_paid REAL NOT NULL,
+                kill_switch INTEGER NOT NULL DEFAULT 0)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS trades (
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                request_id TEXT NOT NULL UNIQUE, symbol TEXT NOT NULL,
+                side TEXT NOT NULL, quantity REAL NOT NULL, fill_price REAL NOT NULL,
+                fee REAL NOT NULL, realized_pnl REAL NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                mode TEXT NOT NULL CHECK(mode='PAPER_ONLY'))""")
+            db.execute("INSERT OR IGNORE INTO portfolio VALUES (1,?,?,?,?,?,?,?,?,?,0)",
+                       (self.starting_cash, self.starting_cash, self.starting_cash,
+                        self.starting_cash, 0.0, "{}", "{}", 0.0, 0.0))
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM portfolio WHERE id=1").fetchone()
+            trades = db.execute("SELECT * FROM trades ORDER BY sequence DESC LIMIT 100").fetchall()
+        positions = json.loads(row["positions_json"])
+        avg_costs = json.loads(row["avg_costs_json"])
+        return {
+            "mode": "PAPER_ONLY", "starting_cash": self.starting_cash,
+            "cash": row["cash"], "equity_at_cost": row["equity"],
+            "gross_exposure_at_cost": row["gross_exposure"],
+            "positions": [{"symbol": s, "quantity": q, "average_cost": avg_costs.get(s, 0.0)}
+                          for s, q in sorted(positions.items())],
+            "realized_pnl_after_fees": row["realized_pnl"],
+            "fees_paid": row["fees_paid"], "kill_switch": bool(row["kill_switch"]),
+            "trades": [dict(t) for t in trades],
+            "live_orders_enabled": False,
+        }
+
+    def execute(self, payload: dict[str, Any]) -> dict[str, Any]:
+        request_id = payload.get("request_id")
+        if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 100:
+            return {"executed": False, "reason": "REQUEST_ID_REQUIRED", "mode": "PAPER_ONLY"}
+        try:
+            request = PaperOrderRequest(
+                symbol=payload["symbol"], side=payload["side"],
+                quantity=payload["quantity"], reference_price=payload["reference_price"],
+                stop_price=payload["stop_price"],
+            )
+        except (KeyError, TypeError):
+            return {"executed": False, "reason": "INVALID_ORDER_FIELDS", "mode": "PAPER_ONLY"}
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM trades WHERE request_id=?", (request_id,)).fetchone():
+                db.rollback()
+                return {"executed": False, "reason": "DUPLICATE_REQUEST_ID", "mode": "PAPER_ONLY"}
+            row = db.execute("SELECT * FROM portfolio WHERE id=1").fetchone()
+            positions = json.loads(row["positions_json"])
+            avg_costs = json.loads(row["avg_costs_json"])
+            if request.side == "SELL":
+                held = positions.get(request.symbol, 0.0)
+                if isinstance(request.quantity, bool) or not isinstance(request.quantity, (int, float)) or request.quantity > held:
+                    db.rollback()
+                    return {"executed": False, "reason": "SELL_EXCEEDS_LONG_POSITION", "mode": "PAPER_ONLY"}
+            account = {
+                "cash": row["cash"], "equity": row["equity"],
+                "day_start_equity": row["day_start_equity"], "peak_equity": row["peak_equity"],
+                "gross_exposure": row["gross_exposure"], "positions": positions,
+                "kill_switch": bool(row["kill_switch"]), "fees_paid": row["fees_paid"],
+            }
+            result = execute_paper_order(request, account)
+            if not result.get("executed"):
+                db.rollback()
+                return result
+            trade = result["trade"]
+            fee = float(trade["fee"])
+            realized_delta = 0.0
+            if request.side == "BUY":
+                old_qty = positions.get(request.symbol, 0.0)
+                old_cost = avg_costs.get(request.symbol, 0.0)
+                new_qty = old_qty + float(request.quantity)
+                avg_costs[request.symbol] = (old_qty * old_cost + float(request.quantity) * float(request.reference_price) + fee) / new_qty
+            else:
+                old_cost = avg_costs[request.symbol]
+                realized_delta = (float(request.reference_price) - old_cost) * float(request.quantity) - fee
+                remaining = positions[request.symbol] - float(request.quantity)
+                if remaining <= 1e-12:
+                    avg_costs.pop(request.symbol, None)
+                else:
+                    avg_costs[request.symbol] = old_cost
+            positions = result["account"]["positions"]
+            gross = sum(abs(q * avg_costs.get(s, 0.0)) for s, q in positions.items())
+            equity = float(result["account"]["cash"]) + gross
+            realized = float(row["realized_pnl"]) + realized_delta
+            db.execute("""UPDATE portfolio SET cash=?, equity=?, gross_exposure=?,
+                positions_json=?, avg_costs_json=?, realized_pnl=?, fees_paid=? WHERE id=1""",
+                (result["account"]["cash"], equity, gross, json.dumps(positions, allow_nan=False),
+                 json.dumps(avg_costs, allow_nan=False), realized, result["account"]["fees_paid"]))
+            db.execute("""INSERT INTO trades(request_id,symbol,side,quantity,fill_price,fee,realized_pnl,mode)
+                VALUES(?,?,?,?,?,?,?,'PAPER_ONLY')""",
+                (request_id, request.symbol, request.side, float(request.quantity),
+                 float(request.reference_price), fee, realized_delta))
+            db.commit()
+            return {"executed": True, "mode": "PAPER_ONLY", "trade": trade,
+                    "realized_pnl_delta": realized_delta, "live_order_created": False}

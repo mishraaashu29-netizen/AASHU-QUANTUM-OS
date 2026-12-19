@@ -13,6 +13,7 @@ from typing import Any
 from aashu_quantum.data.catalog import market_catalog
 from aashu_quantum.data.quality import validate_candles
 from aashu_quantum.orchestration.pipeline import run_research_pipeline
+from aashu_quantum.paper.ledger import PaperLedger
 
 MAX_BODY_BYTES = 1_000_000
 WEB_ROOT = Path(__file__).resolve().parents[3] / "web"
@@ -44,8 +45,9 @@ def _static_response(start_response: Callable[..., Any], path: Path, content_typ
     return [body]
 
 
-def create_app() -> Callable[..., Iterable[bytes]]:
-    """Create a WSGI application with health, market catalog and research routes."""
+def create_app(database_path: str | Path | None = None) -> Callable[..., Iterable[bytes]]:
+    """Create a local WSGI app with research and persistent paper-only routes."""
+    ledger = PaperLedger(database_path)
     def app(environ: Mapping[str, Any], start_response: Callable[..., Any]) -> list[bytes]:
         method = str(environ.get("REQUEST_METHOD", "GET")).upper()
         path = str(environ.get("PATH_INFO", "/"))
@@ -61,7 +63,9 @@ def create_app() -> Callable[..., Iterable[bytes]]:
             })
         if method == "GET" and path == "/api/v1/markets":
             return _response(start_response, "200 OK", market_catalog())
-        if path != "/api/v1/research":
+        if method == "GET" and path == "/api/v1/paper/portfolio":
+            return _response(start_response, "200 OK", ledger.snapshot())
+        if path not in {"/api/v1/research", "/api/v1/paper/orders"}:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
             return _response(start_response, "405 Method Not Allowed", {"error": "METHOD_NOT_ALLOWED"})
@@ -87,6 +91,10 @@ def create_app() -> Callable[..., Iterable[bytes]]:
             payload = json.loads(raw.decode("utf-8"))
             if not isinstance(payload, dict):
                 raise ValueError("request body must be a JSON object")
+            if path == "/api/v1/paper/orders":
+                result = ledger.execute(payload)
+                status = "200 OK" if result.get("executed") else "409 Conflict"
+                return _response(start_response, status, result)
             candles = payload.get("candles")
             if not isinstance(candles, list):
                 raise ValueError("candles must be a JSON array")

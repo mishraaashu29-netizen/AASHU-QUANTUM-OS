@@ -79,3 +79,14 @@ A feature is not TESTED until a repeatable test command passes against the commi
 - Added tests for dashboard home/assets and traversal-resistant route allowlisting.
 - The UI remains a local development interface; no authentication or public deployment is provided.
 - CI for this combined API + dashboard milestone is pending.
+
+
+## Persistent paper ledger milestone (feature/persistent-paper-ledger)
+
+- Added a standard-library SQLite ledger with a virtual starting balance of ₹100,000.
+- Added atomic simulated order recording, unique request IDs to reject duplicate submissions, and a local trade journal.
+- Added paper portfolio and order API routes; no broker or live order route exists.
+- Added a dashboard paper account panel, virtual cash, open long positions, realized P&L after fees, simulated order form and trade history.
+- SELL orders are restricted to reducing existing long positions; short selling is disabled.
+- P&L shown is realized only; there is no live mark-to-market or unrealized P&L.
+- Automated CI is pending for this branch. Do not call this milestone verified until the complete test matrix passes.
