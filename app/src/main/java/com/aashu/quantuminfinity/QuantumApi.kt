@@ -176,7 +176,7 @@ internal object QuantumApi {
                 val status = json.optString("status", "UNKNOWN")
                 val gross = json.opt("gross_exposure")?.toString() ?: "N/A"
                 val grossFraction = json.opt("gross_exposure_fraction")?.toString() ?: "N/A"
-                val stopRisk = json.opt("total_stop_risk")?.toString() ?: "WITHHELD"
+                val stopRisk = json.opt("total_estimated_stop_risk")?.toString() ?: "WITHHELD"
                 val concentration = json.opt("max_position_concentration")?.toString() ?: "N/A"
                 "PORTFOLIO RISK · $status\\nGross exposure: ₹$gross\\nGross / equity: $grossFraction\\nMax position concentration: $concentration\\nAggregate stop-distance risk: $stopRisk\\nData: user supplied · unverified\\nकोई order create नहीं हुआ।"
             }
