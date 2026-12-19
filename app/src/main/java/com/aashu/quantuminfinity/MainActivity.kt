@@ -19,6 +19,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +55,8 @@ private fun QuantumApp() {
     var apiStatus by remember { mutableStateOf("जाँच बाकी है") }
     var portfolio by remember { mutableStateOf("API connect होने पर virtual portfolio दिखेगा।") }
     var markets by remember { mutableStateOf("Market coverage अभी जाँची नहीं गई।") }
+    var candleJson by remember { mutableStateOf("") }
+    var researchResult by remember { mutableStateOf("OHLC candles का JSON डालकर research चलाएँ।") }
     var busy by remember { mutableStateOf(false) }
 
     MaterialTheme {
@@ -109,7 +112,29 @@ private fun QuantumApp() {
 
                 InfoCard("VIRTUAL PORTFOLIO", "Paper account", portfolio)
                 InfoCard("RESEARCH MODULES", "Indicators · SMC · Agent Council",
-                    "Android UI foundation तैयार है। अगले चरण में research reports और paper controls जोड़ेंगे।")
+                    "Uploaded OHLC data पर deterministic research report। Data live-verified नहीं माना जाएगा।")
+                Text("RESEARCH INPUT · OHLC JSON", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = candleJson,
+                    onValueChange = { candleJson = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 5,
+                    maxLines = 10,
+                    placeholder = { Text("""{"candles":[...]}""", color = Muted) },
+                    label = { Text("JSON candles") }
+                )
+                Button(
+                    enabled = !busy && candleJson.isNotBlank(),
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            researchResult = withContext(Dispatchers.IO) { QuantumApi.research(candleJson) }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Run Research") }
+                InfoCard("RESEARCH REPORT", "API response", researchResult)
                 InfoCard("DATA SAFETY", "No live feed connected",
                     "कोई live price या verified signal fabricate नहीं किया जाता।")
                 Spacer(Modifier.height(8.dp))
