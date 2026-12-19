@@ -61,7 +61,68 @@ internal object QuantumApi {
         if (!cash.isFinite() || !pnl.isFinite()) {
             "Portfolio response अधूरा या invalid है।"
         } else {
-            "Virtual cash: ₹%.2f\nRealized P&L after fees: ₹%.2f".format(cash, pnl)
+            "Virtual cash: ₹%.2f\nRealized P&L after fees: ₹%.2f\nKill switch: ${if (json.optBoolean("kill_switch")) "ON" else "OFF"}".format(cash, pnl)
+        }
+    }
+
+    fun killSwitchEnabled(): Boolean = get("/api/v1/paper/portfolio") { json ->
+        json.optBoolean("kill_switch", false)
+    }
+
+    fun setKillSwitch(enabled: Boolean): String = post(
+        "/api/v1/paper/kill-switch", JSONObject().put("enabled", enabled)
+    ) { json ->
+        if (json.optBoolean("live_orders_enabled", true) || json.optString("mode") != RuntimePolicy.MODE) {
+            "UNSAFE API STATE"
+        } else if (json.optBoolean("kill_switch") == enabled) {
+            if (enabled) "KILL SWITCH ENABLED · PAPER ONLY" else "KILL SWITCH DISABLED · PAPER ONLY"
+        } else {
+            "Kill switch response सत्यापित नहीं हुआ।"
+        }
+    }
+
+    fun tradeHistory(): String {
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL("$BASE_URL/api/v1/paper/trades.csv").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 4000
+                readTimeout = 6000
+                setRequestProperty("Accept", "text/csv")
+            }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = stream.bufferedReader().use { it.readText() }
+            if (status !in 200..299) "Trade history API error: HTTP $status"
+            else if (body.lineSequence().drop(1).none { it.isNotBlank() }) "अभी कोई paper trade दर्ज नहीं है।"
+            else body.take(6000)
+        } catch (e: Exception) {
+            "Trade history उपलब्ध नहीं: ${e.message ?: "connection error"}"
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private fun post(path: String, payload: JSONObject, render: (JSONObject) -> String): String {
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 4000
+                readTimeout = 5000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Accept", "application/json")
+            }
+            OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = stream.bufferedReader().use { it.readText() }
+            if (status !in 200..299) "API error: HTTP $status · $body" else render(JSONObject(body))
+        } catch (e: Exception) {
+            "Request failed: ${e.message ?: "connection error"}"
+        } finally {
+            connection?.disconnect()
         }
     }
 
