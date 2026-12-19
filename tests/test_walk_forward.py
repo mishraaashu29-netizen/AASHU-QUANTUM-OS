@@ -81,6 +81,11 @@ def test_ema_crossover_rejects_invalid_periods():
 
 def test_walk_forward_reports_fee_aware_buy_hold_benchmark():
     data = bars(90)
+    test_closes = [109.0, 105.0, 100.0, 95.0, 102.0, 108.0, 110.0, 111.0, 112.0, 113.0]
+    for index, close in enumerate(test_closes, start=60):
+        data[index]["close"] = close
+        data[index]["high"] = max(data[index]["open"], close) + 0.3
+        data[index]["low"] = min(data[index]["open"], close) - 0.3
     result = run_walk_forward(
         data, lambda history: 0, train_size=60, test_size=10,
         initial_cash=100_000, fee_rate=0.001, slippage_rate=0.001,
@@ -93,6 +98,15 @@ def test_walk_forward_reports_fee_aware_buy_hold_benchmark():
     expected_equity = 100_000 - quantity * fill * 1.001 + quantity * last_close
     expected_return = (expected_equity - 100_000) / 100_000 * 100
     assert fold["buy_hold_return_pct"] == pytest.approx(expected_return)
+    benchmark_cash = 100_000 - quantity * fill * 1.001
+    marked_equities = [benchmark_cash + quantity * close for close in test_closes]
+    peak = 100_000
+    expected_drawdown = 0.0
+    for equity in marked_equities:
+        peak = max(peak, equity)
+        expected_drawdown = max(expected_drawdown, (peak - equity) / peak)
+    assert fold["buy_hold_max_drawdown_pct"] == pytest.approx(expected_drawdown * 100)
+    assert result["worst_buy_hold_drawdown_pct"] >= fold["buy_hold_max_drawdown_pct"]
     assert fold["excess_return_vs_buy_hold_pct"] == pytest.approx(
         fold["return_pct"] - expected_return
     )

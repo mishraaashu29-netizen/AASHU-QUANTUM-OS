@@ -85,6 +85,16 @@ def run_walk_forward(
         benchmark_cash = initial_cash - benchmark_quantity * benchmark_fill * (1 + fee_rate)
         benchmark_equity = benchmark_cash + benchmark_quantity * last_test_close
         benchmark_return_pct = (benchmark_equity - initial_cash) / initial_cash * 100.0
+        benchmark_peak = float(initial_cash)
+        benchmark_max_drawdown = 0.0
+        for benchmark_row in rows[start:end]:
+            marked_equity = benchmark_cash + benchmark_quantity * float(benchmark_row["close"])
+            benchmark_peak = max(benchmark_peak, marked_equity)
+            if benchmark_peak > 0:
+                benchmark_max_drawdown = max(
+                    benchmark_max_drawdown,
+                    (benchmark_peak - marked_equity) / benchmark_peak,
+                )
 
         folds.append({
             "fold": len(folds) + 1,
@@ -95,6 +105,7 @@ def run_walk_forward(
             "test_candle_count": end - start,
             "return_pct": result["return_pct"],
             "buy_hold_return_pct": benchmark_return_pct,
+            "buy_hold_max_drawdown_pct": benchmark_max_drawdown * 100.0,
             "excess_return_vs_buy_hold_pct": result["return_pct"] - benchmark_return_pct,
             "max_drawdown_pct": result["max_drawdown_pct"],
             "net_pnl": result["net_pnl"],
@@ -127,6 +138,7 @@ def run_walk_forward(
         "positive_fold_ratio": sum(value > 0 for value in returns) / len(returns),
         "worst_fold_return_pct": min(returns),
         "worst_fold_drawdown_pct": max(fold["max_drawdown_pct"] for fold in folds),
+        "worst_buy_hold_drawdown_pct": max(fold["buy_hold_max_drawdown_pct"] for fold in folds),
         "total_trade_count": sum(fold["trade_count"] for fold in folds),
         "total_fees": sum(fold["total_fees"] for fold in folds),
         "folds": folds,

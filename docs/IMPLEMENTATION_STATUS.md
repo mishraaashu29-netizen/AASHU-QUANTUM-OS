@@ -66,3 +66,5 @@ A feature is not TESTED until repeatable tests pass against committed source. A 
 - The benchmark buys at the first out-of-sample bar open and marks at the final test-bar close; each fold is independently reset to the same virtual cash.
 - This is a simple directional baseline, not a risk-matched benchmark. Dividends, funding, borrow costs and portfolio constraints are not modeled.
 - No live data, broker connection or order creation is involved.
+
+- Walk-forward benchmark reporting now includes per-fold buy-and-hold maximum drawdown and the worst benchmark drawdown across folds, calculated from each out-of-sample close-to-close mark path.
