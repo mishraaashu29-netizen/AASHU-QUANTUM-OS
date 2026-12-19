@@ -38,7 +38,7 @@ def load_csv_candles(path: str | Path, *, source_name: str | None = None) -> dic
 
 def source_status(*, source: str, data_kind: str, last_timestamp: str | None, max_age_seconds: float, now: datetime | None = None) -> dict[str, Any]:
     """Classify freshness only; freshness alone never proves a feed is live."""
-    if not isinstance(max_age_seconds, (int, float)) or isinstance(max_age_seconds, bool) or max_age_seconds < 0:
+    if not isinstance(max_age_seconds, (int, float)) or isinstance(max_age_seconds, bool) or not __import__("math").isfinite(max_age_seconds) or max_age_seconds < 0:
         raise ValueError("max_age_seconds must be non-negative")
     if last_timestamp is None:
         return {"source": source, "status": "NO_DATA", "data_kind": data_kind, "live_verified": False, "age_seconds": None}
