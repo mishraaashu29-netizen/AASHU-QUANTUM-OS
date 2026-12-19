@@ -36,7 +36,7 @@ def parse_ltp_packet(packet: bytes | bytearray | memoryview) -> dict[str, Any]:
     if exchange is None:
         raise AngelOneStreamPacketError("Unsupported exchange type")
 
-    token_bytes = raw[2:27].split(b"\\x00", 1)[0]
+    token_bytes = raw[2:27].split(b"\x00", 1)[0]
     try:
         token = token_bytes.decode("ascii")
     except UnicodeDecodeError as exc:
