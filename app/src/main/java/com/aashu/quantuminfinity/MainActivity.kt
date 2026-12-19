@@ -55,6 +55,8 @@ private fun QuantumApp() {
     var tab by remember { mutableStateOf("HOME") }
     var apiStatus by remember { mutableStateOf("अभी जाँच नहीं हुई") }
     var portfolio by remember { mutableStateOf("Portfolio देखने के लिए Refresh दबाएँ।") }
+    var pricesJson by remember { mutableStateOf("") }
+    var pnlReport by remember { mutableStateOf("खुली positions का current price डालकर कुल P&L देखें।") }
     var candleJson by remember { mutableStateOf("") }
     var researchResult by remember { mutableStateOf("कैंडल डेटा डालकर जाँच शुरू करें।") }
     var chartData by remember { mutableStateOf<SmcChartData?>(null) }
@@ -139,7 +141,7 @@ private fun QuantumApp() {
                     else -> {
                         Text("मेरा Paper Account", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("यह केवल virtual balance और paper trades दिखाता है।", color = Muted, fontSize = 13.sp)
-                        InfoCard("PAPER PORTFOLIO", "Virtual Account", portfolio)
+                        InfoCard("PAPER ACCOUNT", "Virtual Portfolio", portfolio)
                         Button(
                             enabled = !busy,
                             onClick = {
@@ -150,7 +152,29 @@ private fun QuantumApp() {
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text(if (busy) "लोड हो रहा है..." else "Portfolio Refresh करें") }
+                        ) { Text(if (busy) "लोड हो रहा है..." else "Account Refresh करें") }
+                        Text("कुल P&L देखने के लिए हर खुली position का current price डालें।", color = Muted, fontSize = 13.sp)
+                        OutlinedTextField(
+                            value = pricesJson,
+                            onValueChange = { pricesJson = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                            maxLines = 4,
+                            label = { Text("Current prices") },
+                            placeholder = { Text("""{"DEMO":110}""") }
+                        )
+                        Button(
+                            enabled = !busy && pricesJson.isNotBlank(),
+                            onClick = {
+                                busy = true
+                                scope.launch {
+                                    pnlReport = withContext(Dispatchers.IO) { QuantumApi.valuation(pricesJson) }
+                                    busy = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (busy) "P&L निकाल रहे हैं..." else "कुल P&L देखें") }
+                        InfoCard("PROFIT & LOSS", "P&L रिपोर्ट", pnlReport)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
