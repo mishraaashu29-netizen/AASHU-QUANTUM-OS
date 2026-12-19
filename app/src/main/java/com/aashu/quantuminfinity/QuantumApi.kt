@@ -203,6 +203,28 @@ internal object QuantumApi {
         }
     }
 
+
+    fun multiTimeframe(framesJson: String): String {
+        return try {
+            if (framesJson.toByteArray(Charsets.UTF_8).size > 900_000) {
+                return "Frames JSON 900 KB limit से बड़ा है।"
+            }
+            val frames = JSONObject(framesJson).optJSONObject("frames")
+                ?: return "JSON में frames object जरूरी है।"
+            if (frames.length() !in 2..6) return "कम-से-कम 2 और अधिकतम 6 timeframe दें।"
+            post("/api/v1/research/multi-timeframe", JSONObject().put("frames", frames)) { json ->
+                val reports = json.optJSONObject("timeframes")
+                val summary = reports?.keys()?.asSequence()?.map { timeframe ->
+                    val item = reports.optJSONObject(timeframe)
+                    "$timeframe: ${item?.optString("decision", "UNKNOWN")} · ${item?.optInt("candle_count", 0)} candles"
+                }?.joinToString("\\n") ?: "कोई timeframe report नहीं मिला।"
+                "MULTI-TIMEFRAME · ${json.optString("alignment", "UNKNOWN")}\\nDecision: ${json.optString("decision", "WAIT")}\\n$summary\\nReason: ${json.optString("reason")}\\nData: user supplied · unverified\\nकोई order create नहीं हुआ।"
+            }
+        } catch (e: Exception) {
+            "Multi-timeframe analysis failed: ${e.message ?: "invalid JSON"}"
+        }
+    }
+
     private fun post(path: String, payload: JSONObject, render: (JSONObject) -> String): String {
         var connection: HttpURLConnection? = null
         return try {
