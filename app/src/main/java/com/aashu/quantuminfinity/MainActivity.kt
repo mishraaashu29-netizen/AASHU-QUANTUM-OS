@@ -57,6 +57,9 @@ private fun QuantumApp() {
     var markets by remember { mutableStateOf("Market coverage अभी जाँची नहीं गई।") }
     var candleJson by remember { mutableStateOf("") }
     var researchResult by remember { mutableStateOf("OHLC candles का JSON डालकर research चलाएँ।") }
+    var killSwitchEnabled by remember { mutableStateOf(false) }
+    var killSwitchStatus by remember { mutableStateOf("Portfolio refresh करके current state जाँचें।") }
+    var tradeHistory by remember { mutableStateOf("Trade history अभी load नहीं हुई।") }
     var busy by remember { mutableStateOf(false) }
 
     MaterialTheme {
@@ -90,6 +93,9 @@ private fun QuantumApp() {
                             busy = true
                             scope.launch {
                                 portfolio = withContext(Dispatchers.IO) { QuantumApi.portfolio() }
+                                val state = withContext(Dispatchers.IO) { QuantumApi.killSwitchEnabled() }
+                                killSwitchEnabled = state
+                                killSwitchStatus = if (state) "Kill switch अभी ON है।" else "Kill switch अभी OFF है।"
                                 busy = false
                             }
                         },
@@ -111,6 +117,40 @@ private fun QuantumApp() {
                 ) { Text("Market coverage जाँचें") }
 
                 InfoCard("VIRTUAL PORTFOLIO", "Paper account", portfolio)
+                InfoCard("PAPER RISK CONTROL", if (killSwitchEnabled) "KILL SWITCH · ON" else "KILL SWITCH · OFF", killSwitchStatus)
+                Button(
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            val next = !killSwitchEnabled
+                            val result = withContext(Dispatchers.IO) { QuantumApi.setKillSwitch(next) }
+                            if (result.startsWith("KILL SWITCH ENABLED")) {
+                                killSwitchEnabled = true
+                            } else if (result.startsWith("KILL SWITCH DISABLED")) {
+                                killSwitchEnabled = false
+                            }
+                            killSwitchStatus = result
+                            portfolio = withContext(Dispatchers.IO) { QuantumApi.portfolio() }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (killSwitchEnabled) "Kill switch OFF करें" else "Kill switch ON करें") }
+
+                InfoCard("PAPER TRADE HISTORY", "Recent CSV journal", tradeHistory)
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            tradeHistory = withContext(Dispatchers.IO) { QuantumApi.tradeHistory() }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Trade history refresh करें") }
+
                 InfoCard("RESEARCH MODULES", "Indicators · SMC · Agent Council",
                     "Uploaded OHLC data पर deterministic research report। Data live-verified नहीं माना जाएगा।")
                 Text("RESEARCH INPUT · OHLC JSON", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
