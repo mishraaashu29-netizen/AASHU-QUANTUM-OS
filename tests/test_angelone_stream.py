@@ -12,7 +12,7 @@ def make_packet(*, mode=1, exchange=1, token=b"26000", sequence=7, timestamp=1_7
     raw = bytearray(51)
     raw[0] = mode
     raw[1] = exchange
-    raw[2:27] = token.ljust(25, b"\\x00")
+    raw[2:27] = token.ljust(25, b"\x00")
     struct.pack_into("<q", raw, 27, sequence)
     struct.pack_into("<q", raw, 35, timestamp)
     struct.pack_into("<q", raw, 43, ltp)
