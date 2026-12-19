@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.view.accessibility.AccessibilityEvent
-import androidx.core.app.NotificationCompat
 
 /**
  * Opt-in foreground-app detector. It checks only the foreground package name;
@@ -52,7 +51,12 @@ class TradingAppWatchService : AccessibilityService() {
             this, 8102, openApp,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            android.app.Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION") android.app.Notification.Builder(this)
+        }
+        val notification = builder
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle("AASHU AI Research तैयार है")
             .setContentText("चार्ट का screenshot खुद साझा करके सुरक्षित analysis शुरू करें।")
