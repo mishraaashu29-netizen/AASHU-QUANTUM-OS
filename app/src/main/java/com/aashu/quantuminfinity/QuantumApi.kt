@@ -8,7 +8,7 @@ internal object QuantumApi {
     private const val BASE_URL = "http://127.0.0.1:8000"
 
     fun health(): String = get("/api/v1/health") { json ->
-        if (json.optBoolean("live_orders_enabled", true)) "UNSAFE API STATE"
+        if (json.optBoolean("live_orders_enabled", true) || json.optString("mode") != RuntimePolicy.MODE) "UNSAFE API STATE"
         else "CONNECTED · PAPER ONLY"
     }
 
