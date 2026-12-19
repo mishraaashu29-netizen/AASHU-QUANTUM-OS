@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -42,6 +43,8 @@ private val Panel = Color(0xFF10243D)
 private val Cyan = Color(0xFF59D6E8)
 private val Muted = Color(0xFF9DB0C7)
 
+internal data class PaperPosition(val symbol: String, val quantity: Double, val averageCost: Double)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,7 +58,8 @@ private fun QuantumApp() {
     var tab by remember { mutableStateOf("HOME") }
     var apiStatus by remember { mutableStateOf("अभी जाँच नहीं हुई") }
     var portfolio by remember { mutableStateOf("Portfolio देखने के लिए Refresh दबाएँ।") }
-    var pricesJson by remember { mutableStateOf("") }
+    var positions by remember { mutableStateOf<List<PaperPosition>>(emptyList()) }
+    val priceInputs = remember { mutableStateMapOf<String, String>() }
     var pnlReport by remember { mutableStateOf("खुली positions का current price डालकर कुल P&L देखें।") }
     var candleJson by remember { mutableStateOf("") }
     var researchResult by remember { mutableStateOf("कैंडल डेटा डालकर जाँच शुरू करें।") }
@@ -148,27 +152,35 @@ private fun QuantumApp() {
                                 busy = true
                                 scope.launch {
                                     portfolio = withContext(Dispatchers.IO) { QuantumApi.portfolio() }
+                                    positions = withContext(Dispatchers.IO) { QuantumApi.openPositions() }
+                                    priceInputs.clear()
                                     busy = false
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(if (busy) "लोड हो रहा है..." else "Account Refresh करें") }
                         Text("कुल P&L देखने के लिए हर खुली position का current price डालें।", color = Muted, fontSize = 13.sp)
-                        OutlinedTextField(
-                            value = pricesJson,
-                            onValueChange = { pricesJson = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 2,
-                            maxLines = 4,
-                            label = { Text("Current prices") },
-                            placeholder = { Text("""{"DEMO":110}""") }
-                        )
+                        if (positions.isEmpty()) {
+                            Text("पहले Account Refresh करें। खुली positions होंगी तो यहाँ हर symbol का price input दिखेगा।", color = Muted, fontSize = 12.sp)
+                        } else {
+                            positions.forEach { position ->
+                                OutlinedTextField(
+                                    value = priceInputs[position.symbol] ?: "",
+                                    onValueChange = { priceInputs[position.symbol] = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("${position.symbol} का current price (₹)") },
+                                    placeholder = { Text("जैसे 110.50") }
+                                )
+                            }
+                        }
                         Button(
-                            enabled = !busy && pricesJson.isNotBlank(),
+                            enabled = !busy && positions.isNotEmpty() && positions.all { (priceInputs[it.symbol]?.toDoubleOrNull() ?: 0.0) > 0.0 },
                             onClick = {
                                 busy = true
                                 scope.launch {
-                                    pnlReport = withContext(Dispatchers.IO) { QuantumApi.valuation(pricesJson) }
+                                    val marks = positions.associate { it.symbol to (priceInputs[it.symbol]?.toDoubleOrNull() ?: 0.0) }
+                                    pnlReport = withContext(Dispatchers.IO) { QuantumApi.valuation(marks) }
                                     busy = false
                                 }
                             },
