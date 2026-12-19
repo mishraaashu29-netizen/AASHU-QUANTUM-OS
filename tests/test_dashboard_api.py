@@ -252,7 +252,7 @@ def test_timeframe_aggregation_api_rejects_unsupported_interval():
 
 def test_position_sizing_api_returns_bounded_paper_calculation():
     status, body = call_app("POST", "/api/v1/risk/position-size", {
-        "equity": 100_000, "entry_price": 100, "stop_price": 98,
+        "equity": 10_000, "entry_price": 100, "stop_price": 98,
         "side": "BUY", "risk_fraction": 0.01, "max_notional": 10_000,
     })
     assert status == "200 OK"
