@@ -16,8 +16,10 @@ from aashu_quantum.risk.portfolio import assess_portfolio_positions
 from aashu_quantum.agents.multi_timeframe import analyze_multi_timeframe
 from aashu_quantum.quant.walk_forward import run_walk_forward, ema_crossover_signal
 from aashu_quantum.data.angelone import SESSION, AngelOneError
+from aashu_quantum.data.angelone_stream_client import AngelOneLTPStream
 
 MAX_BODY_BYTES = 1_000_000
+ANGELONE_STREAM = AngelOneLTPStream(SESSION.stream_credentials)
 WEB_ROOT = Path(__file__).resolve().parents[3] / "web"
 STATIC_FILES = {"/assets/dashboard.css": ("dashboard.css", "text/css; charset=utf-8"),
                 "/assets/dashboard.js": ("dashboard.js", "text/javascript; charset=utf-8")}
@@ -62,6 +64,10 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
             return _response(start_response, "200 OK", market_catalog())
         if method == "GET" and path == "/api/v1/providers/angelone/status":
             return _response(start_response, "200 OK", SESSION.status())
+        if method == "GET" and path == "/api/v1/providers/angelone/stream/status":
+            return _response(start_response, "200 OK", ANGELONE_STREAM.status())
+        if method == "GET" and path == "/api/v1/providers/angelone/stream/latest":
+            return _response(start_response, "200 OK", ANGELONE_STREAM.latest())
         if method == "GET" and path == "/api/v1/paper/portfolio":
             return _response(start_response, "200 OK", ledger.snapshot())
         if method == "GET" and path == "/api/v1/paper/trades.csv":
@@ -71,7 +77,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/backtest/walk-forward"}
+        allowed_post = {"/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/backtest/walk-forward"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -104,6 +110,10 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                 return _response(start_response, "200 OK", SESSION.disconnect())
             if path == "/api/v1/providers/angelone/quote":
                 return _response(start_response, "200 OK", SESSION.quote(payload))
+            if path == "/api/v1/providers/angelone/stream/start":
+                return _response(start_response, "200 OK", ANGELONE_STREAM.start(payload.get("subscriptions")))
+            if path == "/api/v1/providers/angelone/stream/stop":
+                return _response(start_response, "200 OK", ANGELONE_STREAM.stop())
             if path == "/api/v1/data/aggregate":
                 candles = payload.get("candles")
                 interval = payload.get("interval_seconds")
