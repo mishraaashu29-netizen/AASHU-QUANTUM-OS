@@ -12,6 +12,15 @@ internal object QuantumApi {
         else "CONNECTED · PAPER ONLY"
     }
 
+    fun markets(): String = get("/api/v1/markets") { json ->
+        val names = json.optJSONArray("markets")
+        val coverage = json.optString("coverage_status", "UNKNOWN")
+        val live = json.optBoolean("live_data_available", false)
+        val list = if (names == null) "No market categories returned" else
+            (0 until names.length()).joinToString(" · ") { names.optString(it) }
+        "$list\\nCoverage: $coverage\\nLive data: ${if (live) "reported available" else "not connected"}"
+    }
+
     fun portfolio(): String = get("/api/v1/paper/portfolio") { json ->
         val cash = json.optDouble("cash", Double.NaN)
         val pnl = json.optDouble("realized_pnl_after_fees", Double.NaN)
