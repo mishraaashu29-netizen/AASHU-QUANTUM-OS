@@ -124,3 +124,28 @@ def test_walk_forward_reports_fee_aware_buy_hold_benchmark():
         sum(item["drawdown_advantage_vs_buy_hold_pct"] for item in result["folds"]) / 3
     )
     assert 0 <= result["folds_with_lower_drawdown_than_buy_hold_count"] <= result["fold_count"]
+
+def test_drawdown_advantage_counts_only_folds_with_lower_strategy_drawdown():
+    data = bars(70)
+    declining_closes = [109.0, 106.0, 102.0, 98.0, 95.0, 94.0, 93.0, 92.0, 91.0, 90.0]
+    for index, close in enumerate(declining_closes, start=60):
+        data[index]["close"] = close
+        data[index]["high"] = max(data[index]["open"], close) + 0.3
+        data[index]["low"] = min(data[index]["open"], close) - 0.3
+
+    result = run_walk_forward(
+        data, lambda history: 0, train_size=60, test_size=10,
+        initial_cash=100_000, fee_rate=0.0, slippage_rate=0.0,
+    )
+
+    fold = result["folds"][0]
+    assert result["fold_count"] == 1
+    assert fold["max_drawdown_pct"] == pytest.approx(0.0)
+    assert fold["buy_hold_max_drawdown_pct"] > 0.0
+    assert fold["drawdown_advantage_vs_buy_hold_pct"] == pytest.approx(
+        fold["buy_hold_max_drawdown_pct"]
+    )
+    assert result["average_drawdown_advantage_vs_buy_hold_pct"] == pytest.approx(
+        fold["buy_hold_max_drawdown_pct"]
+    )
+    assert result["folds_with_lower_drawdown_than_buy_hold_count"] == 1
