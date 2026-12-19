@@ -1,20 +1,25 @@
 # Angel One Streaming 2.0 — implementation status
 
-This change adds a strict, dependency-free decoder for the documented 51-byte
-LTP (mode 1) packet. It decodes the exchange type, numeric instrument token,
-sequence number, exchange timestamp (milliseconds), and paise-scaled LTP.
+## Implemented
 
-## Deliberate limits
+- Strict decoder for documented 51-byte LTP (mode 1) packets.
+- Background WebSocket client using the official Streaming 2.0 endpoint.
+- JWT/API-key/client-code/feed-token authentication headers.
+- LTP subscribe message, text heartbeat every 30 seconds, reconnect with bounded exponential backoff.
+- Numeric instrument token and exchange validation, up to 1,000 subscriptions per connection.
+- Latest-tick cache and freshness filtering; stale/missing ticks are not marked live.
+- Local API endpoints:
+  - POST `/api/v1/providers/angelone/stream/start` with `{"subscriptions":{"NSE":["26000"]}}`
+  - POST `/api/v1/providers/angelone/stream/stop`
+  - GET `/api/v1/providers/angelone/stream/status`
+  - GET `/api/v1/providers/angelone/stream/latest`
+- Install streaming support with `pip install -e ".[streaming]" `.
 
-- This is a packet-parser foundation, **not a connected live feed**.
-- No WebSocket connection, authentication handshake, heartbeat, reconnect loop,
-  subscription manager, or Android chart feed is enabled by this change.
-- Quote (mode 2) and Snap Quote (mode 3) packets are rejected rather than
-  guessed or partially decoded.
-- The app must mark data live only after a real authenticated stream packet is
-  received and its exchange timestamp passes freshness checks.
-- No broker orders are supported.
+## Limits and safety
 
-Next implementation stages: authenticated WebSocket lifecycle, 30-second
-heartbeat, reconnect/backoff, subscribe/unsubscribe validation, latest-tick
-cache with stale-data detection, and Android chart integration.
+- A real authenticated WebSocket session has not yet been tested with a user account.
+- No static demo ticks are generated. The API marks data live only after receiving and decoding a real binary LTP packet.
+- Quote (mode 2) and Snap Quote (mode 3) packet layouts are rejected until fully implemented.
+- No broker order endpoints or order execution are enabled.
+- Instrument token mapping still needs a verified instrument-master sync.
+- Physical Android chart integration and end-to-end testing remain pending.
