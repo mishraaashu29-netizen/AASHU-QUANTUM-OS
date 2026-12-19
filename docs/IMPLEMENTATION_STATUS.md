@@ -109,4 +109,4 @@ A feature is not TESTED until a repeatable test command passes against the commi
 - Unknown symbols, non-positive values, booleans, NaN and infinity are rejected.
 - API route: POST /api/v1/paper/valuation; dashboard includes a simple JSON price-entry panel.
 - All marks are tagged USER_SUPPLIED_UNVERIFIED_MARKS and live_verified=false. No market data is fetched and valuation does not mutate the ledger.
-- Automated CI is pending for this branch.
+- Automated CI passed on the final valuation commit across Python 3.11, 3.12 and 3.13 (GitHub Actions run 50462216192).
