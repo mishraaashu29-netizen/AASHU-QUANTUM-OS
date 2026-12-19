@@ -51,7 +51,10 @@ def test_walk_forward_supports_explicit_rolling_step():
     result = run_walk_forward(bars(100), lambda history: 0,
                               train_size=60, test_size=20, step_size=10)
     assert result["fold_count"] == 4
-    assert result["folds"][0]["test_start"] == result["folds"][1]["train_end"] or result["folds"][1]["test_start"] > result["folds"][0]["test_start"]
+    assert result["folds"][0]["test_start"] == bars(100)[60]["timestamp"]
+    assert result["folds"][1]["test_start"] == bars(100)[70]["timestamp"]
+    assert result["folds"][2]["test_start"] == bars(100)[80]["timestamp"]
+    assert result["folds"][3]["test_start"] == bars(100)[90]["timestamp"]
 
 
 def test_ema_crossover_waits_until_slow_lookback_exists():
