@@ -24,12 +24,19 @@ class PaperLedger:
         if database_path is None:
             database_path = os.environ.get("AASHU_QUANTUM_DB", ".aashu_quantum/paper_ledger.sqlite3")
         self.path = str(database_path)
-        if self.path != ":memory:":
+        self._memory_connection = None
+        if self.path == ":memory:":
+            self._memory_connection = sqlite3.connect(":memory:", timeout=10.0)
+            self._memory_connection.row_factory = sqlite3.Row
+            self._memory_connection.execute("PRAGMA foreign_keys=ON")
+        else:
             Path(self.path).expanduser().parent.mkdir(parents=True, exist_ok=True)
         self.starting_cash = float(starting_cash)
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
+        if self._memory_connection is not None:
+            return self._memory_connection
         db = sqlite3.connect(self.path, timeout=10.0)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
