@@ -324,3 +324,36 @@ def test_portfolio_risk_assessment_api_rejects_invalid_positions():
     })
     assert status == "400 Bad Request"
     assert body["error"] == "INVALID_REQUEST"
+
+
+
+def test_walk_forward_backtest_api_reports_out_of_sample_folds_without_orders():
+    status, body = call_app("POST", "/api/v1/backtest/walk-forward", {
+        "candles": candles(120),
+        "strategy": "ema_crossover",
+        "train_size": 60,
+        "test_size": 20,
+        "fast_period": 10,
+        "slow_period": 30,
+    })
+    assert status == "200 OK"
+    assert body["mode"] == "WALK_FORWARD_BACKTEST_ONLY"
+    assert body["fold_count"] == 3
+    assert body["data_kind"] == "USER_SUPPLIED_UNVERIFIED_CANDLES"
+    assert body["live_verified"] is False
+    assert body["live_orders_enabled"] is False
+    assert body["orders_created"] is False
+
+
+def test_walk_forward_backtest_api_rejects_unknown_strategy_and_bad_windows():
+    status, body = call_app("POST", "/api/v1/backtest/walk-forward", {
+        "candles": candles(120), "strategy": "magic_profit",
+        "train_size": 60, "test_size": 20,
+    })
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
+    status, body = call_app("POST", "/api/v1/backtest/walk-forward", {
+        "candles": candles(120), "train_size": 0, "test_size": 20,
+    })
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
