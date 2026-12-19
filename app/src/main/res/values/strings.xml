@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trading_watch_service_description">जब आप चुना हुआ trading app खोलते हैं, AASHU QUANTUM केवल उस app का package पहचानकर research reminder भेजता है। यह स्क्रीन का text नहीं पढ़ता और screenshot नहीं लेता।</string>
+</resources>
