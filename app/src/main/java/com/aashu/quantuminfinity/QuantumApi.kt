@@ -19,7 +19,7 @@ internal object QuantumApi {
         val live = json.optBoolean("live_data_available", false)
         val list = if (names == null) "No market categories returned" else
             (0 until names.length()).joinToString(" · ") { names.optString(it) }
-        "$list\\nCoverage: $coverage\\nLive data: ${if (live) "reported available" else "not connected"}"
+        "$list\nCoverage: $coverage\\nLive data: ${if (live) "reported available" else "not connected"}"
     }
 
     fun research(payload: String): String {
@@ -39,7 +39,7 @@ internal object QuantumApi {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val body = stream.bufferedReader().use { it.readText() }
-            if (status !in 200..299) "Research API error: HTTP $status\\n$body" else JSONObject(body).toString(2)
+            if (status !in 200..299) "Research API error: HTTP $status\n$body" else JSONObject(body).toString(2)
         } catch (e: Exception) {
             "Research request failed: ${e.message ?: "invalid JSON or connection error"}"
         } finally {
