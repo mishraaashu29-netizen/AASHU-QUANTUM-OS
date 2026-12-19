@@ -180,3 +180,29 @@ byId("paper-order-form").addEventListener("submit", async (event) => {
 });
 
 refreshPaperPortfolio();
+
+
+const killSwitchButton = byId("kill-switch-btn");
+let paperKillSwitchEnabled = false;
+killSwitchButton.addEventListener("click", async () => {
+  const next = !paperKillSwitchEnabled;
+  killSwitchButton.disabled = true;
+  byId("paper-status").textContent = next ? "Kill switch enable हो रहा है…" : "Kill switch disable हो रहा है…";
+  try {
+    const result = await api("/api/v1/paper/kill-switch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: next })
+    });
+    paperKillSwitchEnabled = result.kill_switch;
+    killSwitchButton.textContent = paperKillSwitchEnabled ? "Disable paper kill switch" : "Enable paper kill switch";
+    killSwitchButton.setAttribute("aria-pressed", String(paperKillSwitchEnabled));
+    byId("paper-status").textContent = paperKillSwitchEnabled
+      ? "KILL SWITCH ON: सभी नए paper orders block हैं।"
+      : "Kill switch OFF: paper risk checks के बाद orders allow होंगे।";
+  } catch (error) {
+    byId("paper-status").textContent = `Kill switch update failed: ${error.message}`;
+  } finally {
+    killSwitchButton.disabled = false;
+  }
+});
