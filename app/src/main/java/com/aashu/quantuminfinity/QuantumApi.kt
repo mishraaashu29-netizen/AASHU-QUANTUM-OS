@@ -9,8 +9,11 @@ internal object QuantumApi {
     private const val BASE_URL = "http://127.0.0.1:8000"
 
     fun health(): String = get("/api/v1/health") { json ->
-        if (json.optBoolean("live_orders_enabled", true) || json.optString("mode") != RuntimePolicy.MODE) "UNSAFE API STATE"
-        else "CONNECTED · PAPER ONLY"
+        if (json.optBoolean("live_orders_enabled", true) || json.optString("mode") != RuntimePolicy.MODE) {
+            "UNSAFE API STATE"
+        } else {
+            "CONNECTED · PAPER ONLY"
+        }
     }
 
     fun markets(): String = get("/api/v1/markets") { json ->
@@ -19,14 +22,19 @@ internal object QuantumApi {
         val live = json.optBoolean("live_data_available", false)
         val list = if (names == null) "No market categories returned" else
             (0 until names.length()).joinToString(" · ") { names.optString(it) }
-        "$list\nCoverage: $coverage\\nLive data: ${if (live) "reported available" else "not connected"}"
+        "$list\nCoverage: $coverage\nLive data: ${if (live) "reported available" else "not connected"}"
     }
 
     fun research(payload: String): String {
         var connection: HttpURLConnection? = null
         return try {
+            if (payload.toByteArray(Charsets.UTF_8).size > 1_000_000) {
+                return "Request 1 MB limit से बड़ा है।"
+            }
             val request = JSONObject(payload)
-            if (request.optJSONArray("candles") == null) return "JSON में candles array जरूरी है।"
+            if (request.optJSONArray("candles") == null) {
+                return "JSON में candles array जरूरी है।"
+            }
             connection = (URL("$BASE_URL/api/v1/research").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 5000
