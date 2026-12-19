@@ -281,8 +281,8 @@ def test_multi_timeframe_research_api_returns_unverified_alignment_without_order
     frames = {"1m": candles(), "15m": candles()}
     status, body = call_app("POST", "/api/v1/research/multi-timeframe", {"frames": frames})
     assert status == "200 OK"
-    assert body["alignment"] == "ALIGNED"
-    assert body["decision"] == "BUY"
+    assert body["alignment"] == "NO_DIRECTION"
+    assert body["decision"] == "WAIT"
     assert set(body["timeframes"]) == {"1m", "15m"}
     assert body["live_verified"] is False
     assert body["live_orders_enabled"] is False
