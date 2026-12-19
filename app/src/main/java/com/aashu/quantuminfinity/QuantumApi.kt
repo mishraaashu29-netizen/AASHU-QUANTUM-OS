@@ -1,7 +1,6 @@
 package com.aashu.quantuminfinity
 
 import org.json.JSONObject
-import org.json.JSONArray
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
