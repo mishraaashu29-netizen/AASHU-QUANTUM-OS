@@ -275,3 +275,26 @@ def test_position_sizing_api_requires_core_fields():
     status, body = call_app("POST", "/api/v1/risk/position-size", {"equity": 100_000})
     assert status == "400 Bad Request"
     assert body["error"] == "INVALID_REQUEST"
+
+
+def test_multi_timeframe_research_api_returns_unverified_alignment_without_orders():
+    frames = {"1m": candles(), "15m": candles()}
+    status, body = call_app("POST", "/api/v1/research/multi-timeframe", {"frames": frames})
+    assert status == "200 OK"
+    assert body["alignment"] == "ALIGNED"
+    assert body["decision"] == "BUY"
+    assert set(body["timeframes"]) == {"1m", "15m"}
+    assert body["live_verified"] is False
+    assert body["live_orders_enabled"] is False
+    assert body["paper_order_created"] is False
+
+
+def test_multi_timeframe_research_api_rejects_missing_or_unknown_frames():
+    status, body = call_app("POST", "/api/v1/research/multi-timeframe", {"frames": {"1m": candles()}})
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
+    status, body = call_app("POST", "/api/v1/research/multi-timeframe", {
+        "frames": {"2m": candles(), "5m": candles()},
+    })
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
