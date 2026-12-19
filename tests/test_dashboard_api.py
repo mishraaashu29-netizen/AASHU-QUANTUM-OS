@@ -1,141 +1,201 @@
-"""Small standard-library WSGI API for the AASHU dashboard; loopback and paper-only."""
-from __future__ import annotations
-
+import io
 import json
-from pathlib import Path
-from collections.abc import Callable, Iterable, Mapping
-from wsgiref.simple_server import make_server
-from typing import Any
-from aashu_quantum.data.catalog import market_catalog
-from aashu_quantum.data.quality import validate_candles
-from aashu_quantum.orchestration.pipeline import run_research_pipeline
-from aashu_quantum.paper.ledger import PaperLedger
 
-MAX_BODY_BYTES = 1_000_000
-WEB_ROOT = Path(__file__).resolve().parents[3] / "web"
-STATIC_FILES = {"/assets/dashboard.css": ("dashboard.css", "text/css; charset=utf-8"),
-                "/assets/dashboard.js": ("dashboard.js", "text/javascript; charset=utf-8")}
-JSON_HEADERS = [("Content-Type", "application/json; charset=utf-8"),
-                ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")]
+from aashu_quantum.api.server import MAX_BODY_BYTES, create_app
 
 
-def _response(start_response: Callable[..., Any], status: str, payload: Mapping[str, Any]) -> list[bytes]:
-    body = json.dumps(payload, allow_nan=False, separators=(",", ":")).encode("utf-8")
-    start_response(status, JSON_HEADERS + [("Content-Length", str(len(body)))])
-    return [body]
+def call_app(method="GET", path="/api/v1/health", payload=None, content_type="application/json", length_override=None):
+    body = b"" if payload is None else json.dumps(payload).encode()
+    environ = {
+        "REQUEST_METHOD": method,
+        "PATH_INFO": path,
+        "CONTENT_TYPE": content_type,
+        "CONTENT_LENGTH": str(len(body)) if length_override is None else str(length_override),
+        "wsgi.input": io.BytesIO(body),
+    }
+    captured = {}
+    def start_response(status, headers):
+        captured["status"] = status
+        captured["headers"] = dict(headers)
+    result = b"".join(create_app(':memory:')(environ, start_response))
+    return captured["status"], json.loads(result)
 
 
-def _static_response(start_response: Callable[..., Any], path: Path, content_type: str) -> list[bytes]:
-    try:
-        body = path.read_bytes()
-    except OSError:
-        return _response(start_response, "404 Not Found", {"error": "ASSET_NOT_FOUND"})
-    start_response("200 OK", [
-        ("Content-Type", content_type), ("Content-Length", str(len(body))),
-        ("Cache-Control", "no-cache"), ("X-Content-Type-Options", "nosniff"),
-        ("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"),
-    ])
-    return [body]
+def candles(n=60):
+    rows = []
+    for i in range(n):
+        close = 100 + i * 0.2
+        day = 1 + i // 24
+        hour = i % 24
+        rows.append({
+            "timestamp": f"2026-01-{day:02d}T{hour:02d}:00:00+00:00",
+            "open": close - 0.1, "high": close + 0.3,
+            "low": close - 0.3, "close": close, "volume": 10,
+        })
+    return rows
 
 
-def create_app(database_path: str | Path | None = None) -> Callable[..., Iterable[bytes]]:
-    ledger = PaperLedger(database_path)
-
-    def app(environ: Mapping[str, Any], start_response: Callable[..., Any]) -> list[bytes]:
-        method = str(environ.get("REQUEST_METHOD", "GET")).upper()
-        path = str(environ.get("PATH_INFO", "/"))
-        if method == "GET" and path in {"/", "/dashboard", "/dashboard/"}:
-            return _static_response(start_response, WEB_ROOT / "index.html", "text/html; charset=utf-8")
-        if method == "GET" and path in STATIC_FILES:
-            filename, content_type = STATIC_FILES[path]
-            return _static_response(start_response, WEB_ROOT / filename, content_type)
-        if method == "GET" and path == "/api/v1/health":
-            return _response(start_response, "200 OK", {"status": "ok", "service": "aashu-quantum-dashboard-api",
-                                                        "mode": "PAPER_ONLY", "live_orders_enabled": False})
-        if method == "GET" and path == "/api/v1/markets":
-            return _response(start_response, "200 OK", market_catalog())
-        if method == "GET" and path == "/api/v1/paper/portfolio":
-            return _response(start_response, "200 OK", ledger.snapshot())
-        if method == "GET" and path == "/api/v1/paper/trades.csv":
-            body = ledger.export_trades_csv().encode("utf-8")
-            start_response("200 OK", [("Content-Type", "text/csv; charset=utf-8"),
-                                      ("Content-Disposition", 'attachment; filename="aashu-paper-trades.csv"'),
-                                      ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
-                                      ("Content-Length", str(len(body)))])
-            return [body]
-        allowed_post = {"/api/v1/research", "/api/v1/paper/orders", "/api/v1/paper/kill-switch"}
-        if path not in allowed_post:
-            return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
-        if method != "POST":
-            return _response(start_response, "405 Method Not Allowed", {"error": "METHOD_NOT_ALLOWED"})
-        content_type = str(environ.get("CONTENT_TYPE", "")).split(";", 1)[0].strip().lower()
-        if content_type != "application/json":
-            return _response(start_response, "415 Unsupported Media Type", {"error": "JSON_REQUIRED"})
-        raw_length = environ.get("CONTENT_LENGTH", "")
-        try:
-            length = int(raw_length) if raw_length else 0
-        except (TypeError, ValueError):
-            return _response(start_response, "400 Bad Request", {"error": "INVALID_CONTENT_LENGTH"})
-        if length <= 0:
-            return _response(start_response, "400 Bad Request", {"error": "EMPTY_BODY"})
-        if length > MAX_BODY_BYTES:
-            return _response(start_response, "413 Payload Too Large", {"error": "BODY_TOO_LARGE"})
-        stream = environ.get("wsgi.input")
-        if stream is None:
-            return _response(start_response, "400 Bad Request", {"error": "BODY_UNAVAILABLE"})
-        try:
-            raw = stream.read(length)
-            if len(raw) != length:
-                raise ValueError("incomplete request body")
-            payload = json.loads(raw.decode("utf-8"))
-            if not isinstance(payload, dict):
-                raise ValueError("request body must be a JSON object")
-            if path == "/api/v1/paper/kill-switch":
-                enabled = payload.get("enabled")
-                if not isinstance(enabled, bool):
-                    raise ValueError("enabled must be boolean")
-                return _response(start_response, "200 OK", ledger.set_kill_switch(enabled))
-            if path == "/api/v1/paper/orders":
-                result = ledger.execute(payload)
-                status = "200 OK" if result.get("executed") else "409 Conflict"
-                return _response(start_response, status, result)
-            candles = payload.get("candles")
-            if not isinstance(candles, list):
-                raise ValueError("candles must be a JSON array")
-            validated = validate_candles(candles)["candles"]
-            require_live = payload.get("require_live_verified", False)
-            if not isinstance(require_live, bool):
-                raise ValueError("require_live_verified must be boolean")
-            source = payload.get("source", "client-upload")
-            if not isinstance(source, str) or not source.strip() or len(source) > 100:
-                raise ValueError("source must be a non-empty string of at most 100 characters")
-            report = run_research_pipeline(validated, source_status={
-                "status": "FRESH_UNVERIFIED", "source": source,
-                "data_kind": "CLIENT_SUPPLIED_UNVERIFIED", "live_verified": False,
-            }, require_live_verified=require_live)
-            return _response(start_response, "200 OK", {"ok": True, "report": report})
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            return _response(start_response, "400 Bad Request", {"error": "INVALID_JSON"})
-        except (ValueError, TypeError) as exc:
-            return _response(start_response, "400 Bad Request", {"error": "INVALID_REQUEST", "detail": str(exc)})
-        except Exception:
-            return _response(start_response, "500 Internal Server Error", {"error": "INTERNAL_ERROR"})
-    return app
+def test_health_is_paper_only():
+    status, body = call_app()
+    assert status == "200 OK"
+    assert body["status"] == "ok"
+    assert body["live_orders_enabled"] is False
 
 
-def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
-    if host not in {"127.0.0.1", "localhost", "::1"}:
-        raise ValueError("dashboard API must bind to loopback; remote binding is disabled")
-    if isinstance(port, bool) or not isinstance(port, int) or not 1024 <= port <= 65535:
-        raise ValueError("port must be an integer between 1024 and 65535")
-    with make_server(host, port, create_app()) as httpd:
-        print(f"AASHU QUANTUM dashboard API listening on http://{host}:{port}")
-        print("Paper-only research API. Press Ctrl+C to stop.")
-        httpd.serve_forever()
+def test_market_catalog_does_not_claim_live_feeds():
+    status, body = call_app(path="/api/v1/markets")
+    assert status == "200 OK"
+    assert body["live_data_available"] is False
+    assert body["providers"] == []
 
 
-if __name__ == "__main__":
-    serve()
+def test_research_returns_council_report_without_order():
+    status, body = call_app("POST", "/api/v1/research", {"candles": candles()})
+    assert status == "200 OK"
+    assert body["ok"] is True
+    assert body["report"]["research"]["mode"] == "RESEARCH_ONLY"
+    assert body["report"]["data"]["live_verified"] is False
+    assert body["report"]["live_orders_enabled"] is False
+    assert body["report"]["paper_order_created"] is False
+
+
+def test_research_can_fail_closed_when_live_verification_is_required():
+    status, body = call_app("POST", "/api/v1/research", {
+        "candles": candles(), "require_live_verified": True,
+    })
+    assert status == "200 OK"
+    assert body["report"]["pipeline_status"] == "BLOCKED"
+    assert body["report"]["blocked_reason"] == "LIVE_VERIFICATION_REQUIRED"
+
+
+def test_invalid_candles_return_client_error():
+    status, body = call_app("POST", "/api/v1/research", {"candles": [{"close": 1}]})
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
+
+
+def test_non_json_request_is_rejected():
+    status, body = call_app("POST", "/api/v1/research", {"candles": candles()}, "text/plain")
+    assert status == "415 Unsupported Media Type"
+    assert body["error"] == "JSON_REQUIRED"
+
+
+def test_unknown_route_and_wrong_method_are_rejected():
+    assert call_app(path="/missing")[0] == "404 Not Found"
+    assert call_app("GET", "/api/v1/research")[0] == "405 Method Not Allowed"
+
+
+def test_oversized_content_length_is_rejected_before_reading():
+    status, body = call_app("POST", "/api/v1/research", {"candles": []},
+                            length_override=MAX_BODY_BYTES + 1)
+    assert status == "413 Payload Too Large"
+    assert body["error"] == "BODY_TOO_LARGE"
+
+
+
+def test_dashboard_home_and_assets_are_served():
+    def request(path):
+        captured = {}
+        def start_response(status, headers):
+            captured["status"] = status
+            captured["headers"] = dict(headers)
+        body = b"".join(create_app()({
+            "REQUEST_METHOD": "GET", "PATH_INFO": path,
+            "wsgi.input": io.BytesIO(), "CONTENT_LENGTH": "0",
+        }, start_response))
+        return captured, body
+
+    home, html = request("/dashboard")
+    css, stylesheet = request("/assets/dashboard.css")
+    js, script = request("/assets/dashboard.js")
+    assert home["status"] == "200 OK"
+    assert b"AASHU" in html
+    assert home["headers"]["Content-Security-Policy"].startswith("default-src 'self'")
+    assert css["status"] == "200 OK" and b".workspace" in stylesheet
+    assert js["status"] == "200 OK" and b"/api/v1/research" in script
+    assert request("/assets/../../pyproject.toml")[0]["status"] == "404 Not Found"
+
+
+
+def test_paper_portfolio_starts_with_virtual_cash(tmp_path):
+    app = create_app(tmp_path / "paper.sqlite3")
+    captured = {}
+    def start_response(status, headers):
+        captured["status"] = status
+    body = b"".join(app({
+        "REQUEST_METHOD": "GET", "PATH_INFO": "/api/v1/paper/portfolio",
+        "wsgi.input": io.BytesIO(), "CONTENT_LENGTH": "0",
+    }, start_response))
+    result = json.loads(body)
+    assert captured["status"] == "200 OK"
+    assert result["cash"] == 100000.0
+    assert result["positions"] == []
+    assert result["live_orders_enabled"] is False
+
+
+def test_paper_order_endpoint_persists_and_rejects_duplicate(tmp_path):
+    app = create_app(tmp_path / "paper.sqlite3")
+    payload = {"request_id": "api-order-1", "symbol": "DEMO", "side": "BUY",
+               "quantity": 2, "reference_price": 100, "stop_price": 99}
+    def request():
+        body = json.dumps(payload).encode()
+        captured = {}
+        def start_response(status, headers):
+            captured["status"] = status
+        response = b"".join(app({
+            "REQUEST_METHOD": "POST", "PATH_INFO": "/api/v1/paper/orders",
+            "CONTENT_TYPE": "application/json", "CONTENT_LENGTH": str(len(body)),
+            "wsgi.input": io.BytesIO(body),
+        }, start_response))
+        return captured["status"], json.loads(response)
+    status, result = request()
+    assert status == "200 OK" and result["executed"] is True
+    status, duplicate = request()
+    assert status == "409 Conflict"
+    assert duplicate["reason"] == "DUPLICATE_REQUEST_ID"
+
+
+def test_paper_kill_switch_endpoint_blocks_and_reenables_orders(tmp_path):
+    app = create_app(tmp_path / "paper.sqlite3")
+    def request(payload):
+        body = json.dumps(payload).encode()
+        captured = {}
+        def start_response(status, headers):
+            captured["status"] = status
+        response = b"".join(app({
+            "REQUEST_METHOD": "POST", "PATH_INFO": "/api/v1/paper/kill-switch",
+            "CONTENT_TYPE": "application/json", "CONTENT_LENGTH": str(len(body)),
+            "wsgi.input": io.BytesIO(body),
+        }, start_response))
+        return captured["status"], json.loads(response)
+    status, result = request({"enabled": True})
+    assert status == "200 OK" and result["kill_switch"] is True
+    status, invalid = request({"enabled": "yes"})
+    assert status == "400 Bad Request"
+    assert invalid["error"] == "INVALID_REQUEST"
+
+
+def test_paper_trade_csv_export_route(tmp_path):
+    app = create_app(tmp_path / "paper.sqlite3")
+    payload = {"request_id": "csv-api-1", "symbol": "DEMO", "side": "BUY",
+               "quantity": 1, "reference_price": 100, "stop_price": 99}
+    body = json.dumps(payload).encode()
+    app({
+        "REQUEST_METHOD": "POST", "PATH_INFO": "/api/v1/paper/orders",
+        "CONTENT_TYPE": "application/json", "CONTENT_LENGTH": str(len(body)),
+        "wsgi.input": io.BytesIO(body),
+    }, lambda status, headers: None)
+    captured = {}
+    def start_response(status, headers):
+        captured["status"] = status
+        captured["headers"] = dict(headers)
+    output = b"".join(app({
+        "REQUEST_METHOD": "GET", "PATH_INFO": "/api/v1/paper/trades.csv",
+        "wsgi.input": io.BytesIO(), "CONTENT_LENGTH": "0",
+    }, start_response)).decode()
+    assert captured["status"] == "200 OK"
+    assert "text/csv" in captured["headers"]["Content-Type"]
+    assert "csv-api-1,DEMO,BUY" in output
 
 
 def test_paper_valuation_api_marks_are_unverified_and_not_persisted(tmp_path):
