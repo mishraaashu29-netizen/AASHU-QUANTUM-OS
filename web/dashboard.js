@@ -113,6 +113,9 @@ const money = (value) => new Intl.NumberFormat("en-IN", {
 }).format(Number(value) || 0);
 
 function renderPaperPortfolio(portfolio) {
+  paperKillSwitchEnabled = Boolean(portfolio.kill_switch);
+  killSwitchButton.textContent = paperKillSwitchEnabled ? "Disable paper kill switch" : "Enable paper kill switch";
+  killSwitchButton.setAttribute("aria-pressed", String(paperKillSwitchEnabled));
   byId("paper-cash").textContent = money(portfolio.cash);
   byId("paper-pnl").textContent = money(portfolio.realized_pnl_after_fees);
   byId("paper-fees").textContent = money(portfolio.fees_paid);
