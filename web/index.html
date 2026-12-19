@@ -44,6 +44,34 @@
       <div id="report-empty" class="empty"><span>◌</span><b>अभी report उपलब्ध नहीं है</b><small>CSV upload करके research शुरू करें।</small></div>
       <pre id="report-output" class="report-output" hidden></pre>
     </section>
+    <section class="workspace paper-workspace">
+      <div class="panel">
+        <div class="panel-heading"><div><p class="eyebrow">04 / VIRTUAL PORTFOLIO</p><h2>Paper trading account</h2></div><span class="tag">₹ VIRTUAL</span></div>
+        <div class="paper-stats">
+          <div><span>Virtual cash</span><strong id="paper-cash">₹100,000.00</strong></div>
+          <div><span>Realized P&amp;L after fees</span><strong id="paper-pnl">₹0.00</strong></div>
+          <div><span>Fees paid</span><strong id="paper-fees">₹0.00</strong></div>
+        </div>
+        <p class="muted">यह केवल local simulated account है। Fill आपके दिए reference price पर होता है—यह live price या exchange execution नहीं है।</p>
+        <form id="paper-order-form" class="paper-form">
+          <label>Symbol<input id="paper-symbol" value="DEMO" maxlength="40" required></label>
+          <label>Side<select id="paper-side"><option>BUY</option><option>SELL</option></select></label>
+          <label>Quantity<input id="paper-quantity" type="number" min="0.000001" step="any" value="1" required></label>
+          <label>Reference price<input id="paper-price" type="number" min="0.000001" step="any" value="100" required></label>
+          <label>Stop price<input id="paper-stop" type="number" min="0.000001" step="any" value="99" required></label>
+          <button class="primary" type="submit">Simulate paper order →</button>
+        </form>
+        <p id="paper-status" class="action-status" role="status">Paper account तैयार है।</p>
+      </div>
+      <aside class="panel">
+        <p class="eyebrow">05 / POSITIONS</p><h2>Open positions</h2>
+        <div id="paper-positions" class="muted">Loading portfolio…</div>
+      </aside>
+    </section>
+    <section class="panel results-panel">
+      <div class="panel-heading"><div><p class="eyebrow">06 / TRADE JOURNAL</p><h2>Simulated trade history</h2></div><span class="tag">LOCAL SQLITE</span></div>
+      <div id="paper-trades" class="muted">No trades yet.</div>
+    </section>
     <footer><span>AASHU QUANTUM INFINITY</span><span>Local research workspace · No broker connection</span></footer>
   </main>
   <script src="/assets/dashboard.js" defer></script>
