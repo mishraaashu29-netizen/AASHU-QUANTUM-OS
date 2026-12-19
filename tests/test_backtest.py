@@ -21,7 +21,8 @@ def test_backtest_executes_signal_on_next_bar_open_and_charges_costs():
     assert result["trades"][0]["side"] == "BUY"
     assert result["trades"][0]["fee"] == pytest.approx(1)
     assert result["trades"][1]["side"] == "SELL"
-    assert result["total_fees"] == pytest.approx(2.05)
+    assert result["trades"][1]["fee"] == pytest.approx(1.1)
+    assert result["total_fees"] == pytest.approx(2.1)
     assert result["live_orders_enabled"] is False
 
 
