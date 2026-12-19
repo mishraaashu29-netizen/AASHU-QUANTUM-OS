@@ -55,6 +55,24 @@ internal object QuantumApi {
         }
     }
 
+
+    fun aggregate(payload: String, intervalSeconds: Int): String {
+        return try {
+            if (payload.toByteArray(Charsets.UTF_8).size > 1_000_000) {
+                return "Request 1 MB limit से बड़ा है।"
+            }
+            val request = JSONObject(payload)
+            val candles = request.optJSONArray("candles")
+                ?: return "JSON में candles array जरूरी है।"
+            post("/api/v1/data/aggregate", JSONObject()
+                .put("candles", candles)
+                .put("interval_seconds", intervalSeconds)
+            ) { json -> json.toString(2) }
+        } catch (e: Exception) {
+            "Aggregation request failed: ${e.message ?: "invalid JSON"}"
+        }
+    }
+
     fun portfolio(): String = get("/api/v1/paper/portfolio") { json ->
         val cash = json.optDouble("cash", Double.NaN)
         val pnl = json.optDouble("realized_pnl_after_fees", Double.NaN)
