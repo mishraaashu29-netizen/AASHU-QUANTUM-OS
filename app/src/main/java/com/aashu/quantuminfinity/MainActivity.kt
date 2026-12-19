@@ -57,6 +57,7 @@ private fun QuantumApp() {
     var markets by remember { mutableStateOf("Market coverage अभी जाँची नहीं गई।") }
     var candleJson by remember { mutableStateOf("") }
     var researchResult by remember { mutableStateOf("OHLC candles का JSON डालकर research चलाएँ।") }
+    var smcChartData by remember { mutableStateOf<SmcChartData?>(null) }
     var killSwitchEnabled by remember { mutableStateOf(false) }
     var killSwitchStatus by remember { mutableStateOf("Portfolio refresh करके current state जाँचें।") }
     var tradeHistory by remember { mutableStateOf("Trade history अभी load नहीं हुई।") }
@@ -172,13 +173,26 @@ private fun QuantumApp() {
                     onClick = {
                         busy = true
                         scope.launch {
-                            researchResult = withContext(Dispatchers.IO) { QuantumApi.research(candleJson) }
+                            val response = withContext(Dispatchers.IO) { QuantumApi.research(candleJson) }
+                            researchResult = response
+                            smcChartData = SmcChartData.fromResearch(candleJson, response)
                             busy = false
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Run Research") }
                 InfoCard("RESEARCH REPORT", "API response", researchResult)
+                smcChartData?.let { chartData ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = Panel)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            SmcChart(chartData)
+                        }
+                    }
+                }
                 InfoCard("DATA SAFETY", "No live feed connected",
                     "कोई live price या verified signal fabricate नहीं किया जाता।")
                 Spacer(Modifier.height(8.dp))
