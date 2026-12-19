@@ -21,6 +21,7 @@ Last reviewed: 2026-12-19
 ## Android capabilities
 
 - Hindi-first native Kotlin + Jetpack Compose dashboard.
+- Paper Account distinguishes not-yet-loaded positions from a successfully loaded empty account; each open position shows symbol, quantity and average cost beside its user-entered valuation price. Non-finite and non-positive marks are rejected by the UI.
 - API health, market coverage, virtual portfolio, persistent kill switch and paper-trade CSV history.
 - Risk-budget position sizing and portfolio-level risk assessment.
 - OHLC research, SMC chart, indicator overlays, timeframe aggregation, candle-window selection, drag-to-pan and pinch-to-zoom.
