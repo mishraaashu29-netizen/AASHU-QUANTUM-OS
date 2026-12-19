@@ -174,7 +174,7 @@ private fun QuantumApp() {
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(if (busy) "P&L निकाल रहे हैं..." else "कुल P&L देखें") }
-                        InfoCard("PROFIT & LOSS", "P&L रिपोर्ट", pnlReport)
+                        PnlSummaryCard(pnlReport)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -196,6 +196,21 @@ private fun InfoCard(title: String, value: String, detail: String) {
             Text(title, color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(value, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Text(detail, color = Muted, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun PnlSummaryCard(report: String) {
+    val total = Regex("कुल P&L: ₹(-?[0-9]+(?:\\.[0-9]+)?)").find(report)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+    val green = Color(0xFF35D07F)
+    val red = Color(0xFFFF6577)
+    val amountColor = when { total == null -> Color.White; total > 0.0 -> green; total < 0.0 -> red; else -> Color.White }
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("कुल मुनाफ़ा / नुकसान", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(total?.let { (if (it > 0) "+" else "") + "₹" + "%.2f".format(it) } ?: "—", color = amountColor, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text(report.ifBlank { "Current prices डालकर कुल P&L देखें।" }, color = Muted, fontSize = 12.sp)
         }
     }
 }
