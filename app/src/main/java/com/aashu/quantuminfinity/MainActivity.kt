@@ -53,6 +53,7 @@ private fun QuantumApp() {
     val scope = rememberCoroutineScope()
     var apiStatus by remember { mutableStateOf("जाँच बाकी है") }
     var portfolio by remember { mutableStateOf("API connect होने पर virtual portfolio दिखेगा।") }
+    var markets by remember { mutableStateOf("Market coverage अभी जाँची नहीं गई।") }
     var busy by remember { mutableStateOf(false) }
 
     MaterialTheme {
@@ -92,6 +93,19 @@ private fun QuantumApp() {
                         modifier = Modifier.weight(1f)
                     ) { Text("Portfolio") }
                 }
+
+                InfoCard("MARKET COVERAGE", "Supported categories", markets)
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            markets = withContext(Dispatchers.IO) { QuantumApi.markets() }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Market coverage जाँचें") }
 
                 InfoCard("VIRTUAL PORTFOLIO", "Paper account", portfolio)
                 InfoCard("RESEARCH MODULES", "Indicators · SMC · Agent Council",
