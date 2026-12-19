@@ -161,8 +161,8 @@ private fun QuantumApp(openResearch: Boolean = false) {
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("AI MARKET ANALYSIS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text(if (engineEnabled) "System ON · डेटा की प्रतीक्षा" else "System OFF", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                Text("अभी कोई verified setup नहीं है। बिना market data के BUY/SELL signal नहीं बनाया जाएगा।", color = Muted, fontSize = 12.sp)
+                                Text(if (engineEnabled) "Research mode ON" else "Research mode OFF", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text(if (engineEnabled) "यह केवल research mode preference है। Live scanning अभी शुरू नहीं होती क्योंकि verified market feed और background engine उपलब्ध नहीं हैं।" else "Start दबाने पर research mode preference ON होगी। बिना verified market data के BUY/SELL signal नहीं बनेगा।", color = Muted, fontSize = 12.sp)
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Button(
                                         onClick = { engineEnabled = true },
