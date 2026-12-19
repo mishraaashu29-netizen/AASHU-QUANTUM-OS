@@ -107,3 +107,76 @@ analyzeButton.addEventListener("click", async () => {
 });
 
 loadOverview();
+
+const money = (value) => new Intl.NumberFormat("en-IN", {
+  style: "currency", currency: "INR", maximumFractionDigits: 2
+}).format(Number(value) || 0);
+
+function renderPaperPortfolio(portfolio) {
+  byId("paper-cash").textContent = money(portfolio.cash);
+  byId("paper-pnl").textContent = money(portfolio.realized_pnl_after_fees);
+  byId("paper-fees").textContent = money(portfolio.fees_paid);
+  const positions = byId("paper-positions");
+  positions.replaceChildren();
+  if (!portfolio.positions.length) {
+    positions.textContent = "अभी कोई open position नहीं है।";
+  } else {
+    for (const position of portfolio.positions) {
+      const item = document.createElement("p");
+      item.textContent = `${position.symbol} · Qty ${position.quantity} · Avg cost ${money(position.average_cost)}`;
+      positions.append(item);
+    }
+  }
+  const trades = byId("paper-trades");
+  trades.replaceChildren();
+  if (!portfolio.trades.length) {
+    trades.textContent = "अभी कोई simulated trade नहीं है।";
+  } else {
+    for (const trade of portfolio.trades) {
+      const item = document.createElement("p");
+      item.textContent = `${trade.created_at} · ${trade.side} ${trade.quantity} ${trade.symbol} @ ${money(trade.fill_price)} · Fee ${money(trade.fee)} · ${trade.mode}`;
+      trades.append(item);
+    }
+  }
+}
+
+async function refreshPaperPortfolio() {
+  try {
+    const portfolio = await api("/api/v1/paper/portfolio");
+    renderPaperPortfolio(portfolio);
+  } catch (error) {
+    byId("paper-status").textContent = `Portfolio load failed: ${error.message}`;
+  }
+}
+
+byId("paper-order-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector("button[type=submit]");
+  button.disabled = true;
+  byId("paper-status").textContent = "Paper risk checks चल रहे हैं…";
+  const payload = {
+    request_id: (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : `paper-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    symbol: byId("paper-symbol").value.trim(),
+    side: byId("paper-side").value,
+    quantity: Number(byId("paper-quantity").value),
+    reference_price: Number(byId("paper-price").value),
+    stop_price: Number(byId("paper-stop").value)
+  };
+  try {
+    const result = await api("/api/v1/paper/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    byId("paper-status").textContent = result.executed
+      ? "Paper order simulated. कोई live order नहीं भेजा गया।"
+      : `Order rejected: ${result.reason || "risk check"}`;
+    await refreshPaperPortfolio();
+  } catch (error) {
+    byId("paper-status").textContent = `Paper order failed: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+refreshPaperPortfolio();
