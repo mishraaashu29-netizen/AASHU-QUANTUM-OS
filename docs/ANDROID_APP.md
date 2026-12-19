@@ -12,6 +12,7 @@ The native Android client is a Kotlin + Jetpack Compose foundation. It currently
 - Market coverage panel that clearly reports pending provider integration and no live data.
 - JSON OHLC candle submission to the existing research API and display of its research report.
 - Native candlestick chart with bounded historical BOS, CHOCH and FVG event markers returned by the causal SMC research engine.
+- EMA20/EMA50 overlays and separate RSI14/ATR14 panels calculated from the submitted OHLC candles using the same SMA-seeded EMA and Wilder smoothing conventions as the Python indicators.
 - Clear disconnected state when the API is not running.
 - No broker credentials, live order endpoint, or real-money execution.
 
