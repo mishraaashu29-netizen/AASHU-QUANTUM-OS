@@ -29,6 +29,9 @@ def test_walk_forward_uses_sequential_out_of_sample_folds():
     assert result["folds"][-1]["test_candle_count"] == 10
     assert result["live_verified"] is False
     assert result["orders_created"] is False
+    assert result["positive_fold_count"] + result["negative_fold_count"] + result["flat_fold_count"] == 3
+    assert 0 <= result["positive_fold_ratio"] <= 1
+    assert isinstance(result["median_fold_return_pct"], float)
 
 
 def test_strategy_never_sees_current_or_future_test_bar():
