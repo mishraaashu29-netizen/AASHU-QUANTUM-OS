@@ -33,6 +33,8 @@ These details are recorded as **reported local state**, not as verified GitHub i
 | SMC research primitives (BOS, CHOCH state, FVG) | IMPLEMENTED | `src/aashu_quantum/research/smc.py`; CI pending |
 | Event-driven backtester | IMPLEMENTED | `src/aashu_quantum/quant/backtest.py`; next-bar-open execution, fees and slippage; CI pending |
 | Backtest unit tests | IMPLEMENTED | `tests/test_backtest.py`; CI pending |
+| Deterministic multi-agent research council | IMPLEMENTED | `src/aashu_quantum/agents/council.py`; five advisory agents, CI pending |
+| Agent council unit tests | IMPLEMENTED | `tests/test_agent_council.py`; CI pending |
 | Market research unit tests | IMPLEMENTED | `tests/test_market_research.py`; CI pending |
 
 ## Next milestones
