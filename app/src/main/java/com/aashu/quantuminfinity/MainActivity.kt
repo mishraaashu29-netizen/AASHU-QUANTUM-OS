@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,10 +43,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Navy = Color(0xFF071426)
-private val Panel = Color(0xFF10243D)
-private val Cyan = Color(0xFF59D6E8)
-private val Muted = Color(0xFF9DB0C7)
+private val Navy = Color(0xFFFFFFFF)
+private val Panel = Color(0xFFF5F8FC)
+private val Cyan = Color(0xFF1769D2)
+private val Muted = Color(0xFF64748B)
+private val Ink = Color(0xFF172033)
+private val ProfessionalColors = lightColorScheme(
+    primary = Color(0xFF1769D2),
+    onPrimary = Color.White,
+    secondary = Color(0xFF0F8B8D),
+    onSecondary = Color.White,
+    background = Color.White,
+    surface = Color.White,
+    onBackground = Ink,
+    onSurface = Ink
+)
 
 internal data class PaperPosition(val symbol: String, val quantity: Double, val averageCost: Double)
 
@@ -75,7 +87,12 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var targetPackage by remember { mutableStateOf(context.getSharedPreferences(TradingAppWatchService.PREFS, android.content.Context.MODE_PRIVATE).getString(TradingAppWatchService.KEY_TARGET_PACKAGE, "") ?: "") }
     var setupStatus by remember { mutableStateOf("चुने हुए trading app का package name सेव करें।") }
     var apiStatus by remember { mutableStateOf("अभी जाँच नहीं हुई") }
+    var engineEnabled by remember { mutableStateOf(false) }
     var portfolio by remember { mutableStateOf("Portfolio देखने के लिए Refresh दबाएँ।") }
+    val fundsPrefs = remember { context.getSharedPreferences("aashu_virtual_funds", android.content.Context.MODE_PRIVATE) }
+    var virtualFunds by remember { mutableStateOf(fundsPrefs.getLong("balance_paise", 100000L) / 100.0) }
+    var customFunds by remember { mutableStateOf("") }
+    var fundsMessage by remember { mutableStateOf("यह अलग local virtual balance है; broker या server balance नहीं।") }
     var positions by remember { mutableStateOf<List<PaperPosition>>(emptyList()) }
     var positionsLoaded by remember { mutableStateOf(false) }
     var positionsLoadFailed by remember { mutableStateOf(false) }
@@ -86,14 +103,14 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var chartData by remember { mutableStateOf<SmcChartData?>(null) }
     var busy by remember { mutableStateOf(false) }
 
-    MaterialTheme {
+    MaterialTheme(colorScheme = ProfessionalColors) {
         Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("AASHU QUANTUM", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("सरल Trading Research", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("AASHU QUANTUM INFINITY", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("PROFESSIONAL MARKET INTELLIGENCE", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("HOME" to "होम", "RESEARCH" to "जाँच", "PORTFOLIO" to "खाता", "SETUP" to "सेटअप").forEach { (key, label) ->
                         if (tab == key) {
@@ -106,7 +123,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
 
                 when (tab) {
                     "SETUP" -> {
-                        Text("Trading App Watch", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Trading App Watch", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("जब चुना हुआ trading app खुलेगा, AASHU एक research reminder भेजेगा।", color = Muted, fontSize = 13.sp)
                         OutlinedTextField(
                             value = targetPackage,
@@ -128,28 +145,81 @@ private fun QuantumApp(openResearch: Boolean = false) {
                         Text("ध्यान दें: Android में इस सुविधा को स्वयं ON करना होगा। यह reminder देता है; अपने आप screenshot capture या trade नहीं करता।", color = Muted, fontSize = 12.sp)
                     }
                     "HOME" -> {
-                        InfoCard("सिस्टम", "PAPER ONLY", "असली पैसे से ट्रेडिंग बंद है।")
-                        InfoCard("कनेक्शन", apiStatus, "अपने फोन पर Python API चलने पर ही कनेक्ट होगा।")
-                        Button(
-                            enabled = !busy,
-                            onClick = {
-                                busy = true
-                                scope.launch {
-                                    apiStatus = withContext(Dispatchers.IO) { QuantumApi.health() }
-                                    busy = false
+                        InfoCard("AASHU QUANTUM INFINITY", "AI TRADING OS", "Smart Market Research  ·  Risk-first Paper Trading")
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("MARKET OVERVIEW", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Live market feed कनेक्ट नहीं है", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                Text("NIFTY 50  ·  BANK NIFTY  ·  STOCKS  ·  CRYPTO  ·  GOLD  ·  FOREX", color = Muted, fontSize = 11.sp)
+                                Text("Verified data मिलने पर ही chart और market price दिखेंगे।", color = Muted, fontSize = 12.sp)
+                            }
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("PRICE CHART", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Chart data का इंतज़ार है", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Verified OHLC candles उपलब्ध होते ही यहाँ price chart खुलेगा। अभी कोई काल्पनिक candle या price नहीं दिखाई जा रही।", color = Muted, fontSize = 12.sp)
+                                OutlinedButton(onClick = { tab = "RESEARCH" }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
+                                    Text("Research में candle data जोड़ें")
                                 }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(if (busy) "जाँच हो रही है..." else "कनेक्शन जाँचें") }
-                        Button(onClick = { tab = "RESEARCH" }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
-                            Text("मार्केट की जाँच शुरू करें")
+                            }
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("AI MARKET ANALYSIS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(if (engineEnabled) "Research mode ON" else "Research mode OFF", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text(if (engineEnabled) "यह केवल research mode preference है। Live scanning अभी शुरू नहीं होती क्योंकि verified market feed और background engine उपलब्ध नहीं हैं।" else "Start दबाने पर research mode preference ON होगी। बिना verified market data के BUY/SELL signal नहीं बनेगा।", color = Muted, fontSize = 12.sp)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Button(
+                                        onClick = { engineEnabled = true },
+                                        enabled = !busy && !engineEnabled,
+                                        modifier = Modifier.weight(1f).height(44.dp),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) { Text("Start") }
+                                    OutlinedButton(
+                                        onClick = { engineEnabled = false },
+                                        enabled = !busy && engineEnabled,
+                                        modifier = Modifier.weight(1f).height(44.dp),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) { Text("Stop") }
+                                }
+                            }
+                        }
+                        InfoCard("DATA CONNECTION", apiStatus, "यह केवल API health check है; live exchange feed जुड़ने का प्रमाण नहीं।")
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                enabled = !busy,
+                                onClick = {
+                                    busy = true
+                                    scope.launch {
+                                        apiStatus = withContext(Dispatchers.IO) { QuantumApi.health() }
+                                        busy = false
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text(if (busy) "Checking..." else "Check API") }
+                            Button(onClick = { tab = "RESEARCH" }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                                Text("AI Research")
+                            }
                         }
                         OutlinedButton(onClick = { tab = "PORTFOLIO" }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
-                            Text("मेरा Paper Account")
+                            Text("Paper Portfolio")
                         }
                     }
                     "RESEARCH" -> {
-                        Text("मार्केट जाँच", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("मार्केट जाँच", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("कैंडल डेटा JSON में डालें। ऐप उसी डेटा का विश्लेषण करेगा; यह लाइव प्राइस नहीं है।", color = Muted, fontSize = 13.sp)
                         OutlinedTextField(
                             value = candleJson,
@@ -185,8 +255,57 @@ private fun QuantumApp(openResearch: Boolean = false) {
                         }
                     }
                     else -> {
-                        Text("मेरा Paper Account", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("मेरा Paper Account", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("यह केवल virtual balance और paper trades दिखाता है।", color = Muted, fontSize = 13.sp)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("VIRTUAL FUNDS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("₹" + "%.2f".format(virtualFunds), color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                                Text("Paper Trading के लिए virtual balance", color = Muted, fontSize = 12.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    listOf(500, 1000, 5000).forEach { amount ->
+                                        OutlinedButton(
+                                            onClick = {
+                                                virtualFunds += amount
+                                                fundsPrefs.edit().putLong("balance_paise", (virtualFunds * 100).toLong()).apply()
+                                                fundsMessage = "₹$amount virtual funds जोड़े गए।"
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            enabled = !busy
+                                        ) { Text("+₹$amount") }
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = customFunds,
+                                    onValueChange = { customFunds = it.filter { ch -> ch.isDigit() || ch == '.' }.take(10) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Custom amount (₹)") },
+                                    placeholder = { Text("जैसे 2500") }
+                                )
+                                Button(
+                                    onClick = {
+                                        val amount = customFunds.toDoubleOrNull()
+                                        if (amount != null && amount.isFinite() && amount > 0.0 && amount <= 10000000.0) {
+                                            virtualFunds += amount
+                                            fundsPrefs.edit().putLong("balance_paise", (virtualFunds * 100).toLong()).apply()
+                                            fundsMessage = "₹" + "%.2f".format(amount) + " virtual funds जोड़े गए।"
+                                            customFunds = ""
+                                        } else {
+                                            fundsMessage = "₹1 से ₹1,00,00,000 तक सही amount डालें।"
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !busy
+                                ) { Text("Add Virtual Funds") }
+                                Text(fundsMessage, color = Muted, fontSize = 11.sp)
+                                Text("नोट: यह केवल इस फोन में सेव होने वाला demo balance है। यह वास्तविक जमा नहीं है और backend Paper Account के balance को नहीं बदलता।", color = Muted, fontSize = 11.sp)
+                            }
+                        }
                         InfoCard("PAPER ACCOUNT", "Virtual Portfolio", portfolio)
                         Button(
                             enabled = !busy,
@@ -266,7 +385,7 @@ private fun InfoCard(title: String, value: String, detail: String) {
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(title, color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(value, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Text(detail, color = Muted, fontSize = 12.sp)
         }
     }
@@ -280,7 +399,7 @@ private fun PnlSummaryCard(report: String) {
     val closed = amount("बंद ट्रेड का P&L")
     val green = Color(0xFF35D07F)
     val red = Color(0xFFFF6577)
-    val color = when { total == null -> Color.White; total > 0.0 -> green; total < 0.0 -> red; else -> Color.White }
+    val color = when { total == null -> Ink; total > 0.0 -> green; total < 0.0 -> red; else -> Ink }
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("कुल मुनाफ़ा / नुकसान", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -296,7 +415,7 @@ private fun PnlSummaryCard(report: String) {
 
 @Composable
 private fun PnlValue(label: String, value: Double?, modifier: Modifier, green: Color, red: Color) {
-    val color = when { value == null -> Muted; value > 0.0 -> green; value < 0.0 -> red; else -> Color.White }
+    val color = when { value == null -> Muted; value > 0.0 -> green; value < 0.0 -> red; else -> Ink }
     Column(modifier = modifier) {
         Text(label, color = Muted, fontSize = 11.sp)
         Text(value?.let { (if (it > 0) "+" else "") + "₹" + "%.2f".format(it) } ?: "—", color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)
