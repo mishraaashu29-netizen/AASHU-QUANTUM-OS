@@ -20,7 +20,7 @@ Branch: `feature/android-app-foundation`
 
 Implemented:
 - Native Kotlin + Jetpack Compose Android project structure.
-- Strict OHLCV timeframe aggregation API for 1m, 5m, 15m, 1h, 4h and 1d outputs when the supplied source cadence divides the requested interval.
+- Strict OHLCV timeframe aggregation API for 1m, 5m, 15m, 1h, 4h and 1d outputs when the supplied source cadence divides the requested interval; inconsistent volume fields are rejected and timezone offsets normalized to UTC.
 - Android timeframe controls for 1m, 5m, 15m, 1h, 4h and 1d that aggregate supplied candles before running research.
 - Aggregation requires constant source cadence and UTC-aligned complete buckets; incomplete leading/trailing buckets are omitted and reported. All aggregated data remains unverified.
 - Hindi-first mobile dashboard with system safety status.
