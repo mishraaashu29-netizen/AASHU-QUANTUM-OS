@@ -55,7 +55,7 @@ internal fun SmcChart(data: SmcChartData) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         Text("CHART WINDOW · LAST CANDLES", color = Color(0xFF59D6E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(30, 60, 120).filter { it <= data.candles.size }.forEach { count ->
+            listOf(30, 60, 120, data.candles.size).distinct().filter { it <= data.candles.size }.forEach { count ->
                 OutlinedButton(
                     onClick = { visibleCount = count },
                     enabled = visibleCount != count
