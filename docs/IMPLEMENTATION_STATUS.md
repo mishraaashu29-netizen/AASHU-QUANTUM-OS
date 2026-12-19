@@ -79,3 +79,6 @@ A feature is not TESTED until repeatable tests pass against committed source. A 
 - Benchmark-relative excess reporting now includes population standard deviation across fold excess returns and the longest consecutive sequence of folds with negative excess return. The dispersion is descriptive (not an inferential confidence interval); streaks depend on fold ordering and overlapping windows.
 
 - Android walk-forward report displays median/worst excess return, excess-return standard deviation, positive/negative/flat benchmark-relative fold counts and longest consecutive underperformance streak. Values are historical descriptors only.
+
+ 
+- Walk-forward benchmark-relative reporting now includes downside excess deviation against a zero-excess target, plus average positive and average negative excess return conditional on their respective fold groups. These are descriptive fold statistics, not risk-adjusted ratios, confidence intervals or predictive claims.

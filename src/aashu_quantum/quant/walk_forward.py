@@ -137,6 +137,13 @@ def run_walk_forward(
     excess_stddev = sqrt(
         sum((value - excess_mean) ** 2 for value in excess_returns) / len(excess_returns)
     )
+    # Downside deviation is measured against a zero-excess target. Positive
+    # folds contribute zero; negative folds contribute their squared shortfall.
+    downside_excess_deviation = sqrt(
+        sum(min(value, 0.0) ** 2 for value in excess_returns) / len(excess_returns)
+    )
+    positive_excess_returns = [value for value in excess_returns if value > 0]
+    negative_excess_returns = [value for value in excess_returns if value < 0]
     longest_underperformance_streak = 0
     current_underperformance_streak = 0
     for value in excess_returns:
@@ -163,6 +170,15 @@ def run_walk_forward(
         "median_excess_return_vs_buy_hold_pct": median_excess_return,
         "worst_excess_return_vs_buy_hold_pct": min(excess_returns),
         "excess_return_stddev_pct": excess_stddev,
+        "downside_excess_deviation_pct": downside_excess_deviation,
+        "average_positive_excess_return_pct": (
+            sum(positive_excess_returns) / len(positive_excess_returns)
+            if positive_excess_returns else 0.0
+        ),
+        "average_negative_excess_return_pct": (
+            sum(negative_excess_returns) / len(negative_excess_returns)
+            if negative_excess_returns else 0.0
+        ),
         "longest_consecutive_underperforming_fold_count": longest_underperformance_streak,
         "median_fold_return_pct": sorted(returns)[len(returns) // 2] if len(returns) % 2 else (sorted(returns)[len(returns) // 2 - 1] + sorted(returns)[len(returns) // 2]) / 2,
         "positive_fold_count": sum(value > 0 for value in returns),
