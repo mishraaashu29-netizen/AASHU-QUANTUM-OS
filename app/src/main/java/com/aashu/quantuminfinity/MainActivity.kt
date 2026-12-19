@@ -60,6 +60,7 @@ private fun QuantumApp() {
     var portfolio by remember { mutableStateOf("Portfolio देखने के लिए Refresh दबाएँ।") }
     var positions by remember { mutableStateOf<List<PaperPosition>>(emptyList()) }
     var positionsLoaded by remember { mutableStateOf(false) }
+    var positionsLoadFailed by remember { mutableStateOf(false) }
     val priceInputs = remember { mutableStateMapOf<String, String>() }
     var pnlReport by remember { mutableStateOf("खुली positions का current price डालकर कुल P&L देखें।") }
     var candleJson by remember { mutableStateOf("") }
@@ -152,11 +153,18 @@ private fun QuantumApp() {
                             onClick = {
                                 busy = true
                                 scope.launch {
-                                    portfolio = withContext(Dispatchers.IO) { QuantumApi.portfolio() }
-                                    positions = withContext(Dispatchers.IO) { QuantumApi.openPositions() }
-                                    positionsLoaded = true
+                                    val refreshedPortfolio = withContext(Dispatchers.IO) { QuantumApi.portfolio() }
+                                    val refreshedPositions = withContext(Dispatchers.IO) { QuantumApi.openPositions() }
+                                    portfolio = refreshedPortfolio
+                                    positionsLoadFailed = refreshedPositions == null
+                                    positionsLoaded = refreshedPositions != null
+                                    positions = refreshedPositions ?: emptyList()
                                     priceInputs.clear()
-                                    pnlReport = "हर खुली position का current price डालकर कुल P&L देखें।"
+                                    pnlReport = if (refreshedPositions == null) {
+                                        "Account data load नहीं हुआ। दोबारा Refresh करें; total P&L उपलब्ध नहीं है।"
+                                    } else {
+                                        "हर खुली position का current price डालकर कुल P&L देखें।"
+                                    }
                                     busy = false
                                 }
                             },
@@ -164,7 +172,12 @@ private fun QuantumApp() {
                         ) { Text(if (busy) "लोड हो रहा है..." else "Account Refresh करें") }
                         Text("कुल P&L देखने के लिए हर खुली position का current price डालें।", color = Muted, fontSize = 13.sp)
                         if (!positionsLoaded) {
-                            Text("खुली positions लोड करने के लिए Account Refresh दबाएँ।", color = Muted, fontSize = 12.sp)
+                            Text(
+                                if (positionsLoadFailed) "Account load नहीं हुआ। इसे खाली खाता न समझें; connection जाँचकर फिर Refresh करें।"
+                                else "खुली positions लोड करने के लिए Account Refresh दबाएँ।",
+                                color = if (positionsLoadFailed) Color(0xFFFFB86B) else Muted,
+                                fontSize = 12.sp
+                            )
                         } else if (positions.isEmpty()) {
                             Text("अभी कोई खुली paper position नहीं है। बंद ट्रेड का P&L ऊपर दिख रहा है।", color = Muted, fontSize = 12.sp)
                         } else {

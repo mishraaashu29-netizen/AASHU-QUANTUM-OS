@@ -21,7 +21,7 @@ Last reviewed: 2026-12-19
 ## Android capabilities
 
 - Hindi-first native Kotlin + Jetpack Compose dashboard.
-- Paper Account distinguishes not-yet-loaded positions from a successfully loaded empty account; each open position shows symbol, quantity and average cost beside its user-entered valuation price. Non-finite and non-positive marks are rejected by the UI.
+- Paper Account distinguishes not-yet-loaded positions, a failed account fetch and a successfully loaded empty account; each open position shows symbol, quantity and average cost beside its user-entered valuation price. Non-finite and non-positive marks are rejected by the UI.
 - API health, market coverage, virtual portfolio, persistent kill switch and paper-trade CSV history.
 - Risk-budget position sizing and portfolio-level risk assessment.
 - OHLC research, SMC chart, indicator overlays, timeframe aggregation, candle-window selection, drag-to-pan and pinch-to-zoom.
@@ -87,3 +87,5 @@ A feature is not TESTED until repeatable tests pass against committed source. A 
 - Walk-forward benchmark-relative reporting now includes downside excess deviation against a zero-excess target, plus average positive and average negative excess return conditional on their respective fold groups. These are descriptive fold statistics, not risk-adjusted ratios, confidence intervals or predictive claims.
 
 - Android walk-forward reporting now displays downside excess deviation and conditional average positive/negative excess returns. These metrics summarize supplied historical folds and are not predictive or risk-adjusted performance guarantees.
+
+- Android Paper Account now treats an API/JSON load failure as an error state, not an empty portfolio; valuation remains unavailable until a successful refresh.
