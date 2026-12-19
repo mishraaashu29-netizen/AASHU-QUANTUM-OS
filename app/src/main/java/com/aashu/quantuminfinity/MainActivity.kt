@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 private val Navy = Color(0xFF071426)
 private val Panel = Color(0xFF10243D)
@@ -56,6 +57,7 @@ private fun QuantumApp() {
     var portfolio by remember { mutableStateOf("API connect होने पर virtual portfolio दिखेगा।") }
     var markets by remember { mutableStateOf("Market coverage अभी जाँची नहीं गई।") }
     var candleJson by remember { mutableStateOf("") }
+    var selectedIntervalSeconds by remember { mutableStateOf(300) }
     var researchResult by remember { mutableStateOf("OHLC candles का JSON डालकर research चलाएँ।") }
     var smcChartData by remember { mutableStateOf<SmcChartData?>(null) }
     var killSwitchEnabled by remember { mutableStateOf(false) }
@@ -181,6 +183,54 @@ private fun QuantumApp() {
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Run Research") }
+
+                Text("TIMEFRAME AGGREGATION · UTC ALIGNED", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(60 to "1m", 300 to "5m", 900 to "15m", 3600 to "1h").forEach { (seconds, label) ->
+                        OutlinedButton(
+                            enabled = !busy && selectedIntervalSeconds != seconds,
+                            onClick = { selectedIntervalSeconds = seconds },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(label, fontSize = 11.sp) }
+                    }
+                }
+                OutlinedButton(
+                    enabled = !busy && candleJson.isNotBlank(),
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            val aggregateResponse = withContext(Dispatchers.IO) {
+                                QuantumApi.aggregate(candleJson, selectedIntervalSeconds)
+                            }
+                            if (aggregateResponse.startsWith("API error") ||
+                                aggregateResponse.startsWith("Request failed") ||
+                                aggregateResponse.startsWith("Aggregation request failed") ||
+                                aggregateResponse.startsWith("Request 1 MB") ||
+                                aggregateResponse.startsWith("JSON में")) {
+                                researchResult = aggregateResponse
+                            } else {
+                                try {
+                                    val aggregate = JSONObject(aggregateResponse)
+                                    val aggregateCandles = aggregate.getJSONArray("candles")
+                                    if (aggregateCandles.length() < 2) {
+                                        researchResult = "इस timeframe में पर्याप्त complete candles नहीं मिलीं। Incomplete buckets हटाए गए: ${aggregate.optInt("dropped_incomplete_buckets")}."
+                                        smcChartData = null
+                                    } else {
+                                        val aggregatedInput = JSONObject().put("candles", aggregateCandles).toString()
+                                        val response = withContext(Dispatchers.IO) { QuantumApi.research(aggregatedInput) }
+                                        researchResult = "TIMEFRAME ${selectedIntervalSeconds}s · COMPLETE BARS ${aggregate.optInt("output_count")} · DROPPED PARTIAL ${aggregate.optInt("dropped_incomplete_buckets")}\n$response"
+                                        smcChartData = SmcChartData.fromResearch(aggregatedInput, response)
+                                    }
+                                } catch (e: Exception) {
+                                    researchResult = "Aggregation response पढ़ने में समस्या: ${e.message ?: "invalid response"}"
+                                    smcChartData = null
+                                }
+                            }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Aggregate + Research") }
                 InfoCard("RESEARCH REPORT", "API response", researchResult)
                 smcChartData?.let { chartData ->
                     Card(
