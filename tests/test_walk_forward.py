@@ -149,3 +149,23 @@ def test_drawdown_advantage_counts_only_folds_with_lower_strategy_drawdown():
         fold["buy_hold_max_drawdown_pct"]
     )
     assert result["folds_with_lower_drawdown_than_buy_hold_count"] == 1
+
+ 
+def test_walk_forward_reports_excess_return_consistency_metrics():
+    result = run_walk_forward(
+        bars(100), lambda history: 0,
+        train_size=60, test_size=15,
+    )
+    excess = [fold["excess_return_vs_buy_hold_pct"] for fold in result["folds"]]
+    ordered = sorted(excess)
+    expected_median = ordered[len(ordered) // 2]
+    assert result["median_excess_return_vs_buy_hold_pct"] == pytest.approx(expected_median)
+    assert result["worst_excess_return_vs_buy_hold_pct"] == pytest.approx(min(excess))
+    assert result["positive_excess_fold_count"] == sum(value > 0 for value in excess)
+    assert result["negative_excess_fold_count"] == sum(value < 0 for value in excess)
+    assert result["flat_excess_fold_count"] == sum(value == 0 for value in excess)
+    assert (result["positive_excess_fold_count"] + result["negative_excess_fold_count"]
+            + result["flat_excess_fold_count"]) == result["fold_count"]
+    assert result["positive_excess_fold_ratio"] == pytest.approx(
+        result["positive_excess_fold_count"] / result["fold_count"]
+    )
