@@ -39,6 +39,9 @@ def aggregate_candles(
         raise ValueError("source candle timestamps must have a constant cadence")
     if interval_seconds % cadence != 0:
         raise ValueError("source cadence must divide the requested interval")
+    volume_presence = ["volume" in row for row in checked]
+    if any(volume_presence) and not all(volume_presence):
+        raise ValueError("volume must be present on every candle or omitted from every candle")
 
     expected = interval_seconds // cadence
     buckets: dict[int, list[dict[str, Any]]] = {}
