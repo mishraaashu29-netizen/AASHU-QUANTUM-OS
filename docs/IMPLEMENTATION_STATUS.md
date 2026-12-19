@@ -42,15 +42,16 @@ These details are recorded as **reported local state**, not as verified GitHub i
 | Market coverage catalog | IMPLEMENTED | `src/aashu_quantum/data/catalog.py`; categories only, no connected feeds |
 | Market-data adapter tests | IMPLEMENTED | `tests/test_market_data_adapters.py` and `tests/test_market_data_csv.py`; CI pending |
 | Market research unit tests | IMPLEMENTED | `tests/test_market_research.py`; CI pending |
+| Research orchestration pipeline | IMPLEMENTED | `src/aashu_quantum/orchestration/pipeline.py`; coordinates data status, five-agent council, optional risk evaluation and opt-in backtesting; CI pending |
+| Research orchestration tests | IMPLEMENTED | `tests/test_research_pipeline.py`; CI pending |
 
 ## Next milestones
 
-1. **Source migration:** bring the reviewed Termux source tree into this repository without overwriting the user's local database or backups.
-2. **Reproducible tests:** add the existing unit tests and run them in CI on supported Python versions.
-3. **Safety review:** verify paper-only execution, fee accounting, input validation, risk rejection, and kill-switch behavior.
-4. **Backtesting:** implement causal event-driven simulation with fees and slippage.
-5. **Data adapters:** add only providers with documented free-tier limits and licensing.
-6. **Dashboard integration:** connect portfolio, research, audit, and system status views to tested API contracts.
+1. **CI verification:** run and review the complete test suite for this orchestrator and all preceding modules.
+2. **Source migration:** bring the reviewed Termux source tree into this repository without overwriting the user's local database or backups.
+3. **Safety review:** strengthen portfolio accounting, persistence, and end-to-end paper-only behavior.
+4. **Provider integration:** add only providers with documented free-tier limits and licensing; no live feed is currently connected.
+5. **Dashboard integration:** connect portfolio, research, audit, and system status views to tested API contracts.
 
 ## Release rule
 
