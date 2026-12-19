@@ -6,14 +6,18 @@ for research only; it has no broker, order-placement, or persistence route.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from collections.abc import Callable, Iterable, Mapping
-from wsgiref.simple_server import WSGIServer, make_server
+from wsgiref.simple_server import make_server
 from typing import Any
 from aashu_quantum.data.catalog import market_catalog
 from aashu_quantum.data.quality import validate_candles
 from aashu_quantum.orchestration.pipeline import run_research_pipeline
 
 MAX_BODY_BYTES = 1_000_000
+WEB_ROOT = Path(__file__).resolve().parents[3] / "web"
+STATIC_FILES = {"/assets/dashboard.css": ("dashboard.css", "text/css; charset=utf-8"),
+                "/assets/dashboard.js": ("dashboard.js", "text/javascript; charset=utf-8")}
 JSON_HEADERS = [("Content-Type", "application/json; charset=utf-8"),
                 ("Cache-Control", "no-store"),
                 ("X-Content-Type-Options", "nosniff")]
@@ -25,11 +29,31 @@ def _response(start_response: Callable[..., Any], status: str, payload: Mapping[
     return [body]
 
 
+
+def _static_response(start_response: Callable[..., Any], path: Path, content_type: str) -> list[bytes]:
+    """Serve only fixed dashboard assets selected by the route allowlist."""
+    try:
+        body = path.read_bytes()
+    except OSError:
+        return _response(start_response, "404 Not Found", {"error": "ASSET_NOT_FOUND"})
+    start_response("200 OK", [
+        ("Content-Type", content_type), ("Content-Length", str(len(body))),
+        ("Cache-Control", "no-cache"), ("X-Content-Type-Options", "nosniff"),
+        ("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"),
+    ])
+    return [body]
+
+
 def create_app() -> Callable[..., Iterable[bytes]]:
     """Create a WSGI application with health, market catalog and research routes."""
     def app(environ: Mapping[str, Any], start_response: Callable[..., Any]) -> list[bytes]:
         method = str(environ.get("REQUEST_METHOD", "GET")).upper()
         path = str(environ.get("PATH_INFO", "/"))
+        if method == "GET" and path in {"/", "/dashboard", "/dashboard/"}:
+            return _static_response(start_response, WEB_ROOT / "index.html", "text/html; charset=utf-8")
+        if method == "GET" and path in STATIC_FILES:
+            filename, content_type = STATIC_FILES[path]
+            return _static_response(start_response, WEB_ROOT / filename, content_type)
         if method == "GET" and path == "/api/v1/health":
             return _response(start_response, "200 OK", {
                 "status": "ok", "service": "aashu-quantum-dashboard-api",
