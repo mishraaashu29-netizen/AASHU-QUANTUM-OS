@@ -71,3 +71,6 @@ A feature is not TESTED until repeatable tests pass against committed source. A 
 - Benchmark-relative drawdown reporting includes each fold's drawdown advantage (buy-and-hold drawdown minus strategy drawdown), average advantage across folds, and the number of folds where strategy drawdown is lower. Positive advantage means lower measured drawdown for the strategy; this is descriptive, not a risk-adjusted performance claim.
 
 - Android walk-forward report now displays strategy versus buy-and-hold return, excess return, benchmark-beating fold count, and strategy/benchmark drawdown figures per summary and fold.
+
+ 
+- Benchmark-relative return consistency now reports median and worst fold excess return, plus positive/negative/flat excess-fold counts and the positive-excess fold ratio. These are descriptive historical summaries, not statistical significance or evidence of a durable edge.
