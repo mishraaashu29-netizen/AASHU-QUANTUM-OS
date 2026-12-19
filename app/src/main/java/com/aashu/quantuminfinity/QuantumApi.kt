@@ -6,7 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 internal object QuantumApi {
-    private const val BASE_URL = "http://127.0.0.1:8000"
+    private const val BASE_URL = "http://localhost:8000"
 
     fun health(): String = get("/api/v1/health") { json ->
         if (json.optBoolean("live_orders_enabled", true) || json.optString("mode") != RuntimePolicy.MODE) {

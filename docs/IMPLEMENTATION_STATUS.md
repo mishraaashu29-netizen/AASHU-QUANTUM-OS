@@ -85,3 +85,8 @@ Branch: `feature/android-portfolio-risk-panel`
 ## Release rule
 
 A feature is not TESTED until repeatable tests pass against committed source. A feature is not VERIFIED until end-to-end behavior is checked with reproducible evidence. Do not describe a debug build as production-ready.
+
+### Android local-network security hardening
+- Android cleartext traffic is denied by default through `network_security_config.xml`.
+- The only cleartext exception is the `localhost` domain used by the loopback-only Python API; the app client now uses `http://localhost:8000`.
+- This is a local-device development connection, not a remote or production transport. Physical-device/Termux connectivity still requires device testing.
