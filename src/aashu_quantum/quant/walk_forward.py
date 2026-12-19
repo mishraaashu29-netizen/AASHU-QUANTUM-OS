@@ -122,6 +122,16 @@ def run_walk_forward(
     returns = [fold["return_pct"] for fold in folds]
     benchmark_returns = [fold["buy_hold_return_pct"] for fold in folds]
     excess_returns = [fold["excess_return_vs_buy_hold_pct"] for fold in folds]
+    sorted_excess_returns = sorted(excess_returns)
+    middle = len(sorted_excess_returns) // 2
+    median_excess_return = (
+        sorted_excess_returns[middle]
+        if len(sorted_excess_returns) % 2
+        else (sorted_excess_returns[middle - 1] + sorted_excess_returns[middle]) / 2
+    )
+    positive_excess_count = sum(value > 0 for value in excess_returns)
+    negative_excess_count = sum(value < 0 for value in excess_returns)
+    flat_excess_count = sum(value == 0 for value in excess_returns)
     return {
         "mode": "WALK_FORWARD_BACKTEST_ONLY",
         "fold_count": len(folds),
@@ -131,7 +141,12 @@ def run_walk_forward(
         "average_fold_return_pct": sum(returns) / len(returns),
         "average_buy_hold_return_pct": sum(benchmark_returns) / len(benchmark_returns),
         "average_excess_return_vs_buy_hold_pct": sum(excess_returns) / len(excess_returns),
-        "positive_excess_fold_count": sum(value > 0 for value in excess_returns),
+        "positive_excess_fold_count": positive_excess_count,
+        "negative_excess_fold_count": negative_excess_count,
+        "flat_excess_fold_count": flat_excess_count,
+        "positive_excess_fold_ratio": positive_excess_count / len(excess_returns),
+        "median_excess_return_vs_buy_hold_pct": median_excess_return,
+        "worst_excess_return_vs_buy_hold_pct": min(excess_returns),
         "median_fold_return_pct": sorted(returns)[len(returns) // 2] if len(returns) % 2 else (sorted(returns)[len(returns) // 2 - 1] + sorted(returns)[len(returns) // 2]) / 2,
         "positive_fold_count": sum(value > 0 for value in returns),
         "negative_fold_count": sum(value < 0 for value in returns),
