@@ -12,6 +12,7 @@ from aashu_quantum.data.resample import aggregate_candles
 from aashu_quantum.orchestration.pipeline import run_research_pipeline
 from aashu_quantum.paper.ledger import PaperLedger
 from aashu_quantum.risk.sizing import calculate_position_size
+from aashu_quantum.risk.portfolio import assess_portfolio_positions
 from aashu_quantum.agents.multi_timeframe import analyze_multi_timeframe
 
 MAX_BODY_BYTES = 1_000_000
@@ -66,7 +67,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe"}
+        allowed_post = {"/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -104,6 +105,16 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                 if not isinstance(enabled, bool):
                     raise ValueError("enabled must be boolean")
                 return _response(start_response, "200 OK", ledger.set_kill_switch(enabled))
+            if path == "/api/v1/risk/portfolio-assessment":
+                positions = payload.get("positions")
+                if not isinstance(positions, list):
+                    raise ValueError("positions must be an array")
+                return _response(start_response, "200 OK", assess_portfolio_positions(
+                    equity=payload.get("equity"), positions=positions,
+                    max_gross_exposure_fraction=payload.get("max_gross_exposure_fraction", 1.0),
+                    max_single_position_fraction=payload.get("max_single_position_fraction", 0.25),
+                    max_total_stop_risk_fraction=payload.get("max_total_stop_risk_fraction", 0.02),
+                ))
             if path == "/api/v1/risk/position-size":
                 required = ("equity", "entry_price", "stop_price", "side")
                 if any(key not in payload for key in required):
