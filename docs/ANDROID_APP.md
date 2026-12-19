@@ -11,6 +11,7 @@ The native Android client is a Kotlin + Jetpack Compose foundation. It currently
 - Recent paper trade journal display from the CSV export endpoint.
 - Market coverage panel that clearly reports pending provider integration and no live data.
 - JSON OHLC candle submission to the existing research API and display of its research report.
+- Native candlestick chart with bounded historical BOS, CHOCH and FVG event markers returned by the causal SMC research engine.
 - Clear disconnected state when the API is not running.
 - No broker credentials, live order endpoint, or real-money execution.
 
@@ -36,7 +37,8 @@ The app currently targets `http://127.0.0.1:8000`. Start the Python API on the s
 ## Known limitations
 
 - The app does not start Termux or the Python API.
-- Research currently accepts pasted JSON candles only; a native CSV importer and SMC chart visualization are not yet implemented.
+- Research currently accepts pasted JSON candles only; a native CSV importer and interactive chart controls are not yet implemented.
+- The SMC chart is a static view of up to 120 submitted candles. FVG dots indicate event occurrence, not measured gap zones.
 - Paper kill-switch and trade-history views are integrated; order entry remains intentionally out of scope for this Android foundation.
 - The local API address is currently fixed in `QuantumApi.kt`.
 - This foundation is not a production trading app.
