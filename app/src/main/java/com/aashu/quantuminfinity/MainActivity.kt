@@ -74,6 +74,8 @@ private fun QuantumApp() {
     var portfolioRiskEquity by remember { mutableStateOf("100000") }
     var portfolioPositionsJson by remember { mutableStateOf("""[{"symbol":"NIFTY","quantity":1,"mark_price":22000,"stop_price":21800}]""") }
     var portfolioRiskResult by remember { mutableStateOf("Open positions का JSON डालकर portfolio risk जाँचें।") }
+    var multiTimeframeJson by remember { mutableStateOf("") }
+    var multiTimeframeResult by remember { mutableStateOf("कम-से-कम दो timeframe candle arrays देकर alignment जाँचें।") }
     var busy by remember { mutableStateOf(false) }
 
     MaterialTheme {
@@ -228,6 +230,31 @@ private fun QuantumApp() {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Assess Portfolio Risk") }
                 InfoCard("PORTFOLIO RISK RESULT", "Exposure · concentration · stop risk", portfolioRiskResult)
+
+                Text("MULTI-TIMEFRAME AI COUNCIL · PAPER RESEARCH", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = multiTimeframeJson,
+                    onValueChange = { multiTimeframeJson = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 6,
+                    maxLines = 12,
+                    label = { Text("2–6 timeframe candles JSON") },
+                    placeholder = { Text("""{"frames":{"1m":[...],"5m":[...]}}""") }
+                )
+                Button(
+                    enabled = !busy && multiTimeframeJson.isNotBlank(),
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            multiTimeframeResult = withContext(Dispatchers.IO) {
+                                QuantumApi.multiTimeframe(multiTimeframeJson)
+                            }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Run Multi-Timeframe Council") }
+                InfoCard("TIMEFRAME ALIGNMENT", "ALIGNED · CONFLICTED · PARTIAL · WAIT", multiTimeframeResult)
 
                 InfoCard("RESEARCH MODULES", "Indicators · SMC · Agent Council",
                     "Uploaded OHLC data पर deterministic research report। Data live-verified नहीं माना जाएगा।")
