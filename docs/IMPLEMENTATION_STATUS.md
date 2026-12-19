@@ -74,3 +74,6 @@ A feature is not TESTED until repeatable tests pass against committed source. A 
 
  
 - Benchmark-relative return consistency now reports median and worst fold excess return, plus positive/negative/flat excess-fold counts and the positive-excess fold ratio. These are descriptive historical summaries, not statistical significance or evidence of a durable edge.
+
+ 
+- Benchmark-relative excess reporting now includes population standard deviation across fold excess returns and the longest consecutive sequence of folds with negative excess return. The dispersion is descriptive (not an inferential confidence interval); streaks depend on fold ordering and overlapping windows.
