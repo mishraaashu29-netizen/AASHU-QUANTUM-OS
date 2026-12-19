@@ -17,7 +17,7 @@ def call_app(method="GET", path="/api/v1/health", payload=None, content_type="ap
     def start_response(status, headers):
         captured["status"] = status
         captured["headers"] = dict(headers)
-    result = b"".join(create_app()(environ, start_response))
+    result = b"".join(create_app(':memory:')(environ, start_response))
     return captured["status"], json.loads(result)
 
 
@@ -114,3 +114,42 @@ def test_dashboard_home_and_assets_are_served():
     assert css["status"] == "200 OK" and b".workspace" in stylesheet
     assert js["status"] == "200 OK" and b"/api/v1/research" in script
     assert request("/assets/../../pyproject.toml")[0]["status"] == "404 Not Found"
+
+
+
+def test_paper_portfolio_starts_with_virtual_cash(tmp_path):
+    app = create_app(tmp_path / "paper.sqlite3")
+    captured = {}
+    def start_response(status, headers):
+        captured["status"] = status
+    body = b"".join(app({
+        "REQUEST_METHOD": "GET", "PATH_INFO": "/api/v1/paper/portfolio",
+        "wsgi.input": io.BytesIO(), "CONTENT_LENGTH": "0",
+    }, start_response))
+    result = json.loads(body)
+    assert captured["status"] == "200 OK"
+    assert result["cash"] == 100000.0
+    assert result["positions"] == []
+    assert result["live_orders_enabled"] is False
+
+
+def test_paper_order_endpoint_persists_and_rejects_duplicate(tmp_path):
+    app = create_app(tmp_path / "paper.sqlite3")
+    payload = {"request_id": "api-order-1", "symbol": "DEMO", "side": "BUY",
+               "quantity": 2, "reference_price": 100, "stop_price": 99}
+    def request():
+        body = json.dumps(payload).encode()
+        captured = {}
+        def start_response(status, headers):
+            captured["status"] = status
+        response = b"".join(app({
+            "REQUEST_METHOD": "POST", "PATH_INFO": "/api/v1/paper/orders",
+            "CONTENT_TYPE": "application/json", "CONTENT_LENGTH": str(len(body)),
+            "wsgi.input": io.BytesIO(body),
+        }, start_response))
+        return captured["status"], json.loads(response)
+    status, result = request()
+    assert status == "200 OK" and result["executed"] is True
+    status, duplicate = request()
+    assert status == "409 Conflict"
+    assert duplicate["reason"] == "DUPLICATE_REQUEST_ID"
