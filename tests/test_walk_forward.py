@@ -117,3 +117,10 @@ def test_walk_forward_reports_fee_aware_buy_hold_benchmark():
         sum(item["excess_return_vs_buy_hold_pct"] for item in result["folds"]) / 3
     )
     assert 0 <= result["positive_excess_fold_count"] <= result["fold_count"]
+    assert fold["drawdown_advantage_vs_buy_hold_pct"] == pytest.approx(
+        fold["buy_hold_max_drawdown_pct"] - fold["max_drawdown_pct"]
+    )
+    assert result["average_drawdown_advantage_vs_buy_hold_pct"] == pytest.approx(
+        sum(item["drawdown_advantage_vs_buy_hold_pct"] for item in result["folds"]) / 3
+    )
+    assert 0 <= result["folds_with_lower_drawdown_than_buy_hold_count"] <= result["fold_count"]
