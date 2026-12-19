@@ -68,3 +68,14 @@ These details are recorded as reported local state, not as verified GitHub imple
 ## Release rule
 
 A feature is not TESTED until a repeatable test command passes against the committed source. A feature is not VERIFIED until its end-to-end behavior and evidence are recorded. A green documentation commit is not a software release.
+
+
+## Web dashboard milestone (feature/dashboard-api)
+
+- Added a responsive mobile-friendly dashboard in `web/index.html`, CSS and JavaScript with no npm or frontend runtime dependency.
+- The API serves the dashboard at `/dashboard` and fixed allowlisted static assets under `/assets/`.
+- UI displays API health, planned market categories and the explicit no-live-feed state.
+- CSV upload sends validated candle payloads to the research endpoint and renders the report as plain text.
+- Added tests for dashboard home/assets and traversal-resistant route allowlisting.
+- The UI remains a local development interface; no authentication or public deployment is provided.
+- CI for this combined API + dashboard milestone is pending.
