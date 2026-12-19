@@ -81,7 +81,7 @@ internal object QuantumApi {
         val holdings = if (positions == null || positions.length() == 0) "कोई खुली position नहीं" else
             (0 until positions.length()).joinToString("\n") { index ->
                 val item = positions.optJSONObject(index)
-                "\${item?.optString("symbol")} · Qty \${item?.opt("quantity")} · Avg ₹\${item?.opt("average_cost")}"
+                "${item?.optString("symbol")} · Qty ${item?.opt("quantity")} · Avg ₹${item?.opt("average_cost")}"
             }
         if (!cash.isFinite() || !pnl.isFinite() || !fees.isFinite()) {
             "Portfolio response अधूरा या invalid है।"
