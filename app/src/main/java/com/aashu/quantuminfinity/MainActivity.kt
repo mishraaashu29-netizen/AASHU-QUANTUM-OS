@@ -202,15 +202,31 @@ private fun InfoCard(title: String, value: String, detail: String) {
 
 @Composable
 private fun PnlSummaryCard(report: String) {
-    val total = Regex("कुल P&L: ₹(-?[0-9]+(?:\\.[0-9]+)?)").find(report)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+    fun amount(label: String): Double? = Regex(Regex.escape(label) + ": ₹(-?[0-9]+(?:\\.[0-9]+)?)").find(report)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+    val total = amount("कुल P&L")
+    val open = amount("खुले ट्रेड का P&L")
+    val closed = amount("बंद ट्रेड का P&L")
     val green = Color(0xFF35D07F)
     val red = Color(0xFFFF6577)
-    val amountColor = when { total == null -> Color.White; total > 0.0 -> green; total < 0.0 -> red; else -> Color.White }
+    val color = when { total == null -> Color.White; total > 0.0 -> green; total < 0.0 -> red; else -> Color.White }
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("कुल मुनाफ़ा / नुकसान", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text(total?.let { (if (it > 0) "+" else "") + "₹" + "%.2f".format(it) } ?: "—", color = amountColor, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Text(report.ifBlank { "Current prices डालकर कुल P&L देखें।" }, color = Muted, fontSize = 12.sp)
+            Text(total?.let { (if (it > 0) "+" else "") + "₹" + "%.2f".format(it) } ?: "—", color = color, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PnlValue("खुला P&L", open, Modifier.weight(1f), green, red)
+                PnlValue("बंद P&L", closed, Modifier.weight(1f), green, red)
+            }
+            Text(report.ifBlank { "Current prices डालकर कुल P&L देखें।" }, color = Muted, fontSize = 11.sp)
         }
+    }
+}
+
+@Composable
+private fun PnlValue(label: String, value: Double?, modifier: Modifier, green: Color, red: Color) {
+    val color = when { value == null -> Muted; value > 0.0 -> green; value < 0.0 -> red; else -> Color.White }
+    Column(modifier = modifier) {
+        Text(label, color = Muted, fontSize = 11.sp)
+        Text(value?.let { (if (it > 0) "+" else "") + "₹" + "%.2f".format(it) } ?: "—", color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)
     }
 }
