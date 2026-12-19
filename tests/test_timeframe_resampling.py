@@ -40,10 +40,10 @@ def test_five_minute_aggregation_preserves_ohlcv_and_volume():
 
 
 def test_incomplete_leading_and_trailing_buckets_are_not_fabricated():
-    data = rows(start="2026-12-19T09:16:00+00:00", count=9)
+    data = rows(start="2026-12-19T09:16:00+00:00", count=10)
     result = aggregate_candles(data, 300)
     assert result["output_count"] == 1
-    assert result["dropped_incomplete_buckets"] == 1
+    assert result["dropped_incomplete_buckets"] == 2
 
 
 def test_irregular_source_cadence_is_rejected():
