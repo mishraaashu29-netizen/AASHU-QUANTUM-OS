@@ -65,8 +65,8 @@ internal object QuantumApi {
         }
     }
 
-    fun killSwitchEnabled(): Boolean = get("/api/v1/paper/portfolio") { json ->
-        json.optBoolean("kill_switch", false)
+    fun killSwitchEnabled(): String = get("/api/v1/paper/portfolio") { json ->
+        if (json.optBoolean("kill_switch", false)) "ON" else "OFF"
     }
 
     fun setKillSwitch(enabled: Boolean): String = post(
