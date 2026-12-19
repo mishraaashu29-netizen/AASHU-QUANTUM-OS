@@ -31,6 +31,8 @@ class PaperLedger:
                     cash REAL NOT NULL,
                     fees_paid REAL NOT NULL DEFAULT 0,
                     realized_pnl REAL NOT NULL DEFAULT 0,
+                    day_start_equity REAL NOT NULL DEFAULT 100000,
+                    peak_equity REAL NOT NULL DEFAULT 100000,
                     kill_switch INTEGER NOT NULL DEFAULT 0
                 );
                 CREATE TABLE IF NOT EXISTS positions (
@@ -50,7 +52,13 @@ class PaperLedger:
                     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
                 );
             """)
-            db.execute("INSERT OR IGNORE INTO account(id,cash) VALUES(1,?)", (float(starting_cash),))
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(account)").fetchall()}
+            if "day_start_equity" not in columns:
+                db.execute("ALTER TABLE account ADD COLUMN day_start_equity REAL NOT NULL DEFAULT 100000")
+            if "peak_equity" not in columns:
+                db.execute("ALTER TABLE account ADD COLUMN peak_equity REAL NOT NULL DEFAULT 100000")
+            db.execute("INSERT OR IGNORE INTO account(id,cash,day_start_equity,peak_equity) VALUES(1,?,?,?)",
+                       (float(starting_cash), float(starting_cash), float(starting_cash)))
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=10.0, isolation_level=None)
@@ -71,6 +79,8 @@ class PaperLedger:
             "mode": "PAPER_ONLY", "cash": cash, "equity_at_cost": equity,
             "gross_exposure": gross, "fees_paid": float(account["fees_paid"]),
             "realized_pnl": float(account["realized_pnl"]),
+            "day_start_equity": float(account["day_start_equity"]),
+            "peak_equity": float(account["peak_equity"]),
             "unrealized_pnl": 0.0, "unrealized_pnl_status": "NOT_MARKED_NO_VERIFIED_PRICE_FEED",
             "kill_switch": bool(account["kill_switch"]), "positions": positions,
             "live_orders_enabled": False,
@@ -108,8 +118,9 @@ class PaperLedger:
                 db.rollback()
                 return {"executed": False, "reason": "KILL_SWITCH_ACTIVE", "mode": "PAPER_ONLY"}
             account = {
-                "equity": snap["equity_at_cost"], "day_start_equity": snap["equity_at_cost"],
-                "peak_equity": snap["equity_at_cost"], "gross_exposure": snap["gross_exposure"],
+                "equity": snap["equity_at_cost"], "day_start_equity": snap["day_start_equity"],
+                "peak_equity": max(snap["peak_equity"], snap["equity_at_cost"]),
+                "gross_exposure": snap["gross_exposure"],
                 "kill_switch": snap["kill_switch"],
             }
             check = evaluate_portfolio_order(request, account, limits=limits)
@@ -148,8 +159,11 @@ class PaperLedger:
                 else:
                     db.execute("UPDATE positions SET quantity=? WHERE symbol=?", (remaining, request.symbol))
                 next_cash = cash + notional - fee
-            db.execute("UPDATE account SET cash=?,fees_paid=fees_paid+?,realized_pnl=realized_pnl+? WHERE id=1",
-                       (next_cash, fee, realized))
+            next_gross_row = db.execute("SELECT SUM(quantity * average_cost) AS gross FROM positions").fetchone()
+            next_equity = next_cash + float(next_gross_row["gross"] or 0.0)
+            db.execute("UPDATE account SET cash=?,fees_paid=fees_paid+?,realized_pnl=realized_pnl+?,"
+                       "peak_equity=MAX(peak_equity,?) WHERE id=1",
+                       (next_cash, fee, realized, next_equity))
             cur = db.execute("INSERT INTO trades(idempotency_key,symbol,side,quantity,fill_price,fee,realized_pnl) "
                              "VALUES(?,?,?,?,?,?,?)",
                              (idempotency_key, request.symbol, request.side, float(request.quantity),
