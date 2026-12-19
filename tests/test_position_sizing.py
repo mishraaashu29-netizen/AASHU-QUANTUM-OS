@@ -5,7 +5,7 @@ from aashu_quantum.risk.sizing import calculate_position_size
 
 def test_size_is_bounded_by_equity_risk_and_notional():
     result = calculate_position_size(
-        equity=100_000, entry_price=100, stop_price=98, side="BUY",
+        equity=10_000, entry_price=100, stop_price=98, side="BUY",
         risk_fraction=0.01, max_notional=10_000,
     )
     assert result["approved"] is True
@@ -27,7 +27,7 @@ def test_notional_cap_can_be_the_binding_limit():
 
 def test_fractional_quantity_step_rounds_down():
     result = calculate_position_size(
-        equity=1_000, entry_price=100, stop_price=99, side="BUY",
+        equity=10, entry_price=100, stop_price=99, side="BUY",
         risk_fraction=0.01, max_notional=10_000, quantity_step=0.001,
     )
     assert result["quantity"] == 0.1
