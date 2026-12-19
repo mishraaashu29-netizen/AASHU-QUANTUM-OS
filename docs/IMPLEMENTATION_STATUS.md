@@ -20,6 +20,8 @@ Branch: `feature/android-app-foundation`
 
 Implemented:
 - Native Kotlin + Jetpack Compose Android project structure.
+- Strict OHLCV timeframe aggregation API for 1m, 5m, 15m, 1h, 4h and 1d outputs when the supplied source cadence divides the requested interval.
+- Aggregation requires constant source cadence and UTC-aligned complete buckets; incomplete leading/trailing buckets are omitted and reported. All aggregated data remains unverified.
 - Hindi-first mobile dashboard with system safety status.
 - Read-only local API health and paper portfolio calls.
 - Explicit disconnected state when the local API is unavailable.
@@ -27,9 +29,9 @@ Implemented:
 - A unit test asserting the Android runtime remains PAPER_ONLY.
 
 Not yet verified:
-- First Android Gradle CI run.
+- Latest pinch-to-zoom Android Gradle CI run.
 - APK installation and runtime behavior on a physical Android device.
-- Full integration of research, SMC, valuation, kill switch, and trade journal screens.
+- Native Android UI integration for selecting and displaying aggregated timeframes.
 
 ## Known limitations
 
