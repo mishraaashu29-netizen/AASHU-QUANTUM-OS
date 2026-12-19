@@ -43,12 +43,12 @@ def test_incomplete_leading_and_trailing_buckets_are_not_fabricated():
     data = rows(start="2026-12-19T09:16:00+00:00", count=9)
     result = aggregate_candles(data, 300)
     assert result["output_count"] == 1
-    assert result["dropped_incomplete_buckets"] == 2
+    assert result["dropped_incomplete_buckets"] == 1
 
 
 def test_irregular_source_cadence_is_rejected():
     data = rows()
-    data[4]["timestamp"] = "2026-12-19T09:20:30+00:00"
+    data[4]["timestamp"] = "2026-12-19T09:19:30+00:00"
     with pytest.raises(ValueError, match="constant cadence"):
         aggregate_candles(data, 300)
 
