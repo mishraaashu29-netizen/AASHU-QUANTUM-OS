@@ -298,3 +298,29 @@ def test_multi_timeframe_research_api_rejects_missing_or_unknown_frames():
     })
     assert status == "400 Bad Request"
     assert body["error"] == "INVALID_REQUEST"
+
+
+def test_portfolio_risk_assessment_api_returns_aggregate_risk_without_orders():
+    status, body = call_app("POST", "/api/v1/risk/portfolio-assessment", {
+        "equity": 10000,
+        "positions": [
+            {"symbol": "AAA", "quantity": 10, "mark_price": 100, "stop_price": 95},
+            {"symbol": "BBB", "quantity": 5, "mark_price": 100, "stop_price": 90},
+        ],
+    })
+    assert status == "200 OK"
+    assert body["status"] == "WITHIN_LIMITS"
+    assert body["gross_exposure"] == 1500
+    assert body["total_estimated_stop_risk"] == 100
+    assert body["live_verified"] is False
+    assert body["orders_created"] is False
+
+
+def test_portfolio_risk_assessment_api_rejects_invalid_positions():
+    status, body = call_app("POST", "/api/v1/risk/portfolio-assessment", {
+        "equity": 10000, "positions": [
+            {"symbol": "AAA", "quantity": 1, "mark_price": 100, "stop_price": 100},
+        ],
+    })
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"

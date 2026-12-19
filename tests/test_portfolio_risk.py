@@ -81,3 +81,49 @@ def test_updated_account_does_not_mutate_input_positions():
     assert result["executed"] is True
     assert original_positions == {"OTHER": 1.0}
     assert result["account"]["positions"] == {"OTHER": 1.0, "DEMO": 2.0}
+
+
+def test_position_assessment_calculates_aggregate_stop_risk():
+    from aashu_quantum.risk.portfolio import assess_portfolio_positions
+    result = assess_portfolio_positions(equity=10000, positions=[
+        {"symbol": "AAA", "quantity": 10, "mark_price": 100, "stop_price": 95},
+        {"symbol": "BBB", "quantity": 5, "mark_price": 100, "stop_price": 90},
+    ])
+    assert result["status"] == "WITHIN_LIMITS"
+    assert result["gross_exposure"] == 1500
+    assert result["total_estimated_stop_risk"] == 100
+    assert result["live_verified"] is False and result["orders_created"] is False
+
+
+def test_position_assessment_flags_concentration_and_total_risk():
+    from aashu_quantum.risk.portfolio import assess_portfolio_positions
+    result = assess_portfolio_positions(equity=1000, positions=[
+        {"symbol": "AAA", "quantity": 20, "mark_price": 100, "stop_price": 90},
+    ])
+    assert result["status"] == "LIMIT_BREACH"
+    assert "GROSS_EXPOSURE_LIMIT" in result["breaches"]
+    assert "SINGLE_POSITION_LIMIT:AAA" in result["breaches"]
+
+
+def test_position_assessment_withholds_total_risk_if_stop_missing():
+    from aashu_quantum.risk.portfolio import assess_portfolio_positions
+    result = assess_portfolio_positions(equity=10000, positions=[
+        {"symbol": "AAA", "quantity": 1, "mark_price": 100},
+    ])
+    assert result["status"] == "INCOMPLETE"
+    assert result["missing_stop_symbols"] == ["AAA"]
+    assert result["total_estimated_stop_risk"] is None
+
+
+def test_position_assessment_rejects_invalid_and_duplicate_positions():
+    import pytest
+    from aashu_quantum.risk.portfolio import assess_portfolio_positions
+    with pytest.raises(ValueError):
+        assess_portfolio_positions(equity=10000, positions=[
+            {"symbol": "AAA", "quantity": 1, "mark_price": 100, "stop_price": 100},
+        ])
+    with pytest.raises(ValueError):
+        assess_portfolio_positions(equity=10000, positions=[
+            {"symbol": "AAA", "quantity": 1, "mark_price": 100},
+            {"symbol": "AAA", "quantity": 2, "mark_price": 100},
+        ])

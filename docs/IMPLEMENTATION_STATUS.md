@@ -11,7 +11,7 @@ Last reviewed: 2026-12-19
 | Persistent paper ledger | IMPLEMENTED | SQLite paper-only ledger, trade journal, kill switch and CSV export |
 | Portfolio valuation | TESTED | User-supplied unverified marks; partial marks withhold total equity/P&L |
 | Risk-budget position sizing | IMPLEMENTED | Paper-only calculator, API and Android input panel |
-| Multi-timeframe alignment | IMPLEMENTED | New API compares separately supplied 1m/5m/15m/1h/4h/1d candle sets; latest CI pending |
+| Multi-timeframe alignment | IMPLEMENTED | New API compares separately supplied 1m/5m/15m/1h/4h/1d candle sets; latest CI pending |\n| Portfolio risk assessment | IMPLEMENTED | New API calculates gross exposure, position concentration and aggregate stop-distance risk from supplied marks; latest CI pending |
 | Android app shell | IMPLEMENTED | Kotlin + Jetpack Compose source under app/ |
 | Android build pipeline | IMPLEMENTED | GitHub Actions runs unit tests and assembles a debug APK |
 | Live trading | DISABLED | No broker integration or real-money order endpoint |
@@ -50,7 +50,18 @@ Branch: `feature/multi-timeframe-alignment`
 - Timeframe arrays are not generated or synchronized automatically. Their timestamps, instrument identity and candle cadence remain the caller's responsibility.
 - Data is explicitly marked USER_SUPPLIED_UNVERIFIED_CANDLES; no live data is claimed and no orders are created.
 
-## Known limitations
+
+## Portfolio risk intelligence
+
+Branch: `feature/portfolio-risk-intelligence`
+
+- Adds `POST /api/v1/risk/portfolio-assessment` for separately supplied open long positions, mark prices and optional stop prices.
+- Reports gross exposure, per-position equity concentration, aggregate stop-distance risk and configurable limits.
+- Flags gross exposure, single-position concentration and total stop-risk breaches.
+- Missing stop prices produce an INCOMPLETE result and withhold the aggregate stop-risk total.
+- Inputs are unverified and not synchronized to market data. The assessment does not modify the ledger or create orders.
+- Fees, spread, slippage, gaps, short positions and stop execution uncertainty are not modeled.
+\n## Known limitations
 
 - No live market-data provider is connected.
 - Research agents are deterministic heuristics, not a validated profitable strategy or connected LLM.
@@ -58,7 +69,7 @@ Branch: `feature/multi-timeframe-alignment`
 - Android does not start Termux or the Python API; the API must be started separately.
 - No authentication or remote deployment is provided.
 - No live trading or real-money order execution is available.
-- Multi-timeframe alignment is an API capability only; the Android UI does not yet submit multiple independent timeframe datasets.
+- Multi-timeframe alignment is an API capability only; the Android UI does not yet submit multiple independent timeframe datasets.\n- Portfolio risk assessment is an API capability only; the Android UI does not yet submit portfolio marks and stops.
 
 ## Release rule
 
