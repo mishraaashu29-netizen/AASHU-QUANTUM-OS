@@ -24,9 +24,9 @@ These details are recorded as **reported local state**, not as verified GitHub i
 | Project overview documentation | IMPLEMENTED | README.md on this branch |
 | Architecture documentation | IMPLEMENTED | docs/ARCHITECTURE.md on this branch |
 | Baseline and migration gap | IMPLEMENTED | This document |
-| Runtime source code | BLOCKED | Not present in GitHub baseline |
-| Automated test suite | BLOCKED | Not present in GitHub baseline |
-| CI pipeline | PLANNED | Must follow source/test migration |
+| Python package foundation (data validation, risk gate) | IMPLEMENTED | `src/aashu_quantum/` and unit tests added; CI result pending |
+| Automated test suite | IMPLEMENTED | `tests/test_quality.py` and `tests/test_risk_gate.py`; execution not yet verified |
+| CI pipeline | IMPLEMENTED | `.github/workflows/ci.yml`; no Actions run visible yet |
 | Live trading | DISABLED | Explicit product safety boundary |
 
 ## Next milestones
