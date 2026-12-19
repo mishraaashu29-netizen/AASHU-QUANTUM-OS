@@ -1,0 +1,109 @@
+const byId = (id) => document.getElementById(id);
+const healthDot = byId("health-dot");
+const healthLabel = byId("health-label");
+const fileInput = byId("csv-file");
+const analyzeButton = byId("analyze-btn");
+let selectedCandles = null;
+
+async function api(path, options = {}) {
+  const response = await fetch(path, { cache: "no-store", ...options });
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.detail || body.error || `HTTP ${response.status}`);
+  return body;
+}
+
+async function loadOverview() {
+  try {
+    const health = await api("/api/v1/health");
+    healthDot.classList.add("online");
+    healthLabel.textContent = health.status === "ok" ? "API ONLINE · PAPER ONLY" : "API STATUS UNKNOWN";
+    byId("engine-status").textContent = health.status === "ok" ? "AVAILABLE" : "UNKNOWN";
+  } catch (error) {
+    healthLabel.textContent = "API OFFLINE";
+    byId("engine-status").textContent = "OFFLINE";
+  }
+  try {
+    const catalog = await api("/api/v1/markets");
+    byId("feed-status").textContent = catalog.live_data_available ? "CONNECTED" : "NOT CONNECTED";
+    byId("feed-note").textContent = catalog.coverage_status || "Status unavailable";
+    const list = byId("market-list");
+    list.replaceChildren();
+    for (const market of catalog.markets || []) {
+      const chip = document.createElement("span");
+      chip.className = "market-chip";
+      chip.textContent = market;
+      list.append(chip);
+    }
+  } catch (error) {
+    byId("feed-note").textContent = "API unavailable";
+  }
+}
+
+function parseCsv(text) {
+  const rows = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
+  if (rows.length < 2) throw new Error("CSV में header और candle rows जरूरी हैं।");
+  const headers = rows[0].split(",").map((x) => x.trim().toLowerCase());
+  const required = ["timestamp", "open", "high", "low", "close"];
+  for (const name of required) if (!headers.includes(name)) throw new Error(`CSV में '${name}' column नहीं मिला।`);
+  const index = Object.fromEntries(headers.map((name, i) => [name, i]));
+  const candles = rows.slice(1).filter((line) => line.trim()).map((line, rowIndex) => {
+    const cells = line.split(",").map((x) => x.trim());
+    const candle = { timestamp: cells[index.timestamp] };
+    for (const key of ["open", "high", "low", "close", "volume"]) {
+      if (index[key] !== undefined && cells[index[key]] !== "") candle[key] = Number(cells[index[key]]);
+    }
+    if (!candle.timestamp || ["open", "high", "low", "close"].some((key) => !Number.isFinite(candle[key]))) {
+      throw new Error(`CSV row ${rowIndex + 2} में timestamp या numeric OHLC value गलत है।`);
+    }
+    return candle;
+  });
+  if (candles.length < 55) throw new Error(`कम-से-कम 55 candles चाहिए; मिलीं ${candles.length}।`);
+  return candles;
+}
+
+fileInput.addEventListener("change", async () => {
+  selectedCandles = null;
+  analyzeButton.disabled = true;
+  const file = fileInput.files && fileInput.files[0];
+  if (!file) return;
+  if (file.size > 1000000) {
+    byId("action-status").textContent = "CSV file 1 MB से छोटी होनी चाहिए।";
+    return;
+  }
+  try {
+    selectedCandles = parseCsv(await file.text());
+    byId("file-meta").textContent = `${file.name} · ${selectedCandles.length} candles · Unverified upload`;
+    byId("action-status").textContent = "File तैयार है। Research चलाया जा सकता है।";
+    analyzeButton.disabled = false;
+  } catch (error) {
+    byId("file-meta").textContent = "CSV पढ़ने में समस्या";
+    byId("action-status").textContent = error.message;
+  }
+});
+
+analyzeButton.addEventListener("click", async () => {
+  if (!selectedCandles) return;
+  analyzeButton.disabled = true;
+  byId("action-status").textContent = "Research council analysis कर रही है…";
+  byId("report-tag").textContent = "RUNNING";
+  try {
+    const result = await api("/api/v1/research", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source: "dashboard-csv-upload", candles: selectedCandles })
+    });
+    byId("report-empty").hidden = true;
+    const output = byId("report-output");
+    output.hidden = false;
+    output.textContent = JSON.stringify(result.report, null, 2);
+    byId("report-tag").textContent = result.report.pipeline_status || "COMPLETE";
+    byId("action-status").textContent = "Research report तैयार है। यह live-verified data नहीं है।";
+  } catch (error) {
+    byId("report-tag").textContent = "ERROR";
+    byId("action-status").textContent = `Analysis failed: ${error.message}`;
+  } finally {
+    analyzeButton.disabled = false;
+  }
+});
+
+loadOverview();
