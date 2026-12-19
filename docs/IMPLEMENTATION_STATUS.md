@@ -38,6 +38,9 @@ These details are recorded as **reported local state**, not as verified GitHub i
 | Portfolio risk controls | IMPLEMENTED | `src/aashu_quantum/risk/portfolio.py`; daily loss, drawdown, exposure and kill switch; CI pending |
 | In-memory paper execution | IMPLEMENTED | `src/aashu_quantum/quant/paper_execution.py`; no broker connectivity or live orders; CI pending |
 | Portfolio risk tests | IMPLEMENTED | `tests/test_portfolio_risk.py`; CI pending |
+| Canonical market-data adapters | IMPLEMENTED | `src/aashu_quantum/data/adapters.py`; provider-neutral validation, local CSV import and freshness status; CI pending |
+| Market coverage catalog | IMPLEMENTED | `src/aashu_quantum/data/catalog.py`; categories only, no connected feeds |
+| Market-data adapter tests | IMPLEMENTED | `tests/test_market_data_adapters.py` and `tests/test_market_data_csv.py`; CI pending |
 | Market research unit tests | IMPLEMENTED | `tests/test_market_research.py`; CI pending |
 
 ## Next milestones
