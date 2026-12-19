@@ -30,9 +30,8 @@ Implemented:
 - A unit test asserting the Android runtime remains PAPER_ONLY.
 
 Not yet verified:
-- Latest pinch-to-zoom Android Gradle CI run.
+- Latest Android UI changes and end-to-end API behavior still require CI/device verification.
 - APK installation and runtime behavior on a physical Android device.
-- Latest native timeframe-selection and aggregation UI build, plus end-to-end device validation.
 
 ## Risk-budget sizing (new branch)\n\nBranch: `feature/risk-based-position-sizing`\n\n- Adds `POST /api/v1/risk/position-size` with risk-budget and notional caps, stop-side validation and quantity-step rounding.\n- Inputs are user supplied and unverified; this endpoint only calculates a suggested paper quantity and never creates an order.\n- Fees, spread, slippage, gaps and stop execution uncertainty are not modeled.\n\n## Known limitations
 
