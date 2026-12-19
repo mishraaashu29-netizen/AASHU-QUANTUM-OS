@@ -22,12 +22,13 @@ Build a portable research platform that can validate market data, calculate caus
 ## Planned capabilities
 
 1. Data ingestion and quality validation
-2. Indicators, volatility, SMC and multi-timeframe features
+2. Indicators, volatility, SMC and validated multi-timeframe aggregation
 3. Strategy registry and reproducible backtesting
 4. Risk gate, kill switch, and paper broker
 5. Multi-agent research council
 6. API, dashboard, trade journal, and audit trail
-7. Automated tests and CI
+7. Validated OHLCV aggregation across supported timeframes
+8. Automated tests and CI
 
 ## Development status
 
