@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from math import sqrt
 from typing import Any, Callable
 
 from aashu_quantum.data.quality import validate_candles
@@ -132,6 +133,20 @@ def run_walk_forward(
     positive_excess_count = sum(value > 0 for value in excess_returns)
     negative_excess_count = sum(value < 0 for value in excess_returns)
     flat_excess_count = sum(value == 0 for value in excess_returns)
+    excess_mean = sum(excess_returns) / len(excess_returns)
+    excess_stddev = sqrt(
+        sum((value - excess_mean) ** 2 for value in excess_returns) / len(excess_returns)
+    )
+    longest_underperformance_streak = 0
+    current_underperformance_streak = 0
+    for value in excess_returns:
+        if value < 0:
+            current_underperformance_streak += 1
+            longest_underperformance_streak = max(
+                longest_underperformance_streak, current_underperformance_streak
+            )
+        else:
+            current_underperformance_streak = 0
     return {
         "mode": "WALK_FORWARD_BACKTEST_ONLY",
         "fold_count": len(folds),
@@ -147,6 +162,8 @@ def run_walk_forward(
         "positive_excess_fold_ratio": positive_excess_count / len(excess_returns),
         "median_excess_return_vs_buy_hold_pct": median_excess_return,
         "worst_excess_return_vs_buy_hold_pct": min(excess_returns),
+        "excess_return_stddev_pct": excess_stddev,
+        "longest_consecutive_underperforming_fold_count": longest_underperformance_streak,
         "median_fold_return_pct": sorted(returns)[len(returns) // 2] if len(returns) % 2 else (sorted(returns)[len(returns) // 2 - 1] + sorted(returns)[len(returns) // 2]) / 2,
         "positive_fold_count": sum(value > 0 for value in returns),
         "negative_fold_count": sum(value < 0 for value in returns),
