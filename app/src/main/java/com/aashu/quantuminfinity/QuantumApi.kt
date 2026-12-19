@@ -250,9 +250,9 @@ internal object QuantumApi {
                 val detail = if (folds == null) "No fold details" else
                     (0 until folds.length()).joinToString("\n") { index ->
                         val fold = folds.optJSONObject(index)
-                        "Fold ${fold?.optInt("fold", index + 1)} · ${fold?.optString("test_start")} → ${fold?.optString("test_end")} · Return ${fold?.opt("return_pct")}% · DD ${fold?.opt("max_drawdown_pct")}%"
+                        "Fold ${fold?.optInt("fold", index + 1)} · ${fold?.optString("test_start")} → ${fold?.optString("test_end")} · Return ${fold?.opt("return_pct")}% · Buy & Hold ${fold?.opt("buy_hold_return_pct")}% · Strategy DD ${fold?.opt("max_drawdown_pct")}% · Benchmark DD ${fold?.opt("buy_hold_max_drawdown_pct")}%"
                     }
-                "WALK-FORWARD · ${json.optInt("fold_count")} folds\nAverage fold return: ${json.opt("average_fold_return_pct")}%\nWorst fold return: ${json.opt("worst_fold_return_pct")}%\nWorst fold drawdown: ${json.opt("worst_fold_drawdown_pct")}%\nTotal trades: ${json.optInt("total_trade_count")}\n$detail\nHistorical simulation only · unverified data · no orders created."
+                "WALK-FORWARD · ${json.optInt("fold_count")} folds\nStrategy average: ${json.opt("average_fold_return_pct")}%\nBuy & Hold average: ${json.opt("average_buy_hold_return_pct")}%\nAverage excess return: ${json.opt("average_excess_return_vs_buy_hold_pct")}%\nFolds beating benchmark: ${json.optInt("positive_excess_fold_count")}/${json.optInt("fold_count")}\nWorst strategy fold: ${json.opt("worst_fold_return_pct")}%\nWorst strategy drawdown: ${json.opt("worst_fold_drawdown_pct")}%\nWorst Buy & Hold drawdown: ${json.opt("worst_buy_hold_drawdown_pct")}%\nTotal trades: ${json.optInt("total_trade_count")}\n$detail\nHistorical simulation only · unverified data · no orders created."
             }
         } catch (e: Exception) {
             "Walk-forward failed: ${e.message ?: "invalid input"}"

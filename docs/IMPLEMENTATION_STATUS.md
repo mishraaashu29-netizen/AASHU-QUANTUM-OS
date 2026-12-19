@@ -68,3 +68,5 @@ A feature is not TESTED until repeatable tests pass against committed source. A 
 - No live data, broker connection or order creation is involved.
 
 - Walk-forward benchmark reporting now includes per-fold buy-and-hold maximum drawdown and the worst benchmark drawdown across folds, calculated from each out-of-sample close-to-close mark path.
+
+- Android walk-forward report now displays strategy versus buy-and-hold return, excess return, benchmark-beating fold count, and strategy/benchmark drawdown figures per summary and fold.
