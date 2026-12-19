@@ -71,3 +71,20 @@ integration exists.
 The web dashboard can call these versioned routes from the same device. A later
 milestone may add a persistent paper ledger and authenticated deployment after
 their designs and tests are reviewed.
+
+
+## Web dashboard
+
+The responsive, dependency-free UI is in `web/` and is served by the same
+loopback API process:
+
+- `GET /dashboard` (or `/`) serves the dashboard.
+- `GET /assets/dashboard.css` and `GET /assets/dashboard.js` serve fixed
+  allowlisted assets.
+- The UI checks health and market coverage, then lets a user upload a CSV and
+  submit its candles to the research endpoint.
+- The browser displays the returned report as text; it does not execute signals
+  or place orders.
+- CSV parsing supports simple comma-separated files with a header row. Quoted
+  fields containing commas are not supported in this first UI version.
+- Keep the service local. The UI does not add authentication or public hosting.
