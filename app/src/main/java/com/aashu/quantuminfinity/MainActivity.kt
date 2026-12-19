@@ -59,6 +59,7 @@ private fun QuantumApp() {
     var apiStatus by remember { mutableStateOf("अभी जाँच नहीं हुई") }
     var portfolio by remember { mutableStateOf("Portfolio देखने के लिए Refresh दबाएँ।") }
     var positions by remember { mutableStateOf<List<PaperPosition>>(emptyList()) }
+    var positionsLoaded by remember { mutableStateOf(false) }
     val priceInputs = remember { mutableStateMapOf<String, String>() }
     var pnlReport by remember { mutableStateOf("खुली positions का current price डालकर कुल P&L देखें।") }
     var candleJson by remember { mutableStateOf("") }
@@ -153,15 +154,19 @@ private fun QuantumApp() {
                                 scope.launch {
                                     portfolio = withContext(Dispatchers.IO) { QuantumApi.portfolio() }
                                     positions = withContext(Dispatchers.IO) { QuantumApi.openPositions() }
+                                    positionsLoaded = true
                                     priceInputs.clear()
+                                    pnlReport = "हर खुली position का current price डालकर कुल P&L देखें।"
                                     busy = false
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(if (busy) "लोड हो रहा है..." else "Account Refresh करें") }
                         Text("कुल P&L देखने के लिए हर खुली position का current price डालें।", color = Muted, fontSize = 13.sp)
-                        if (positions.isEmpty()) {
-                            Text("पहले Account Refresh करें। खुली positions होंगी तो यहाँ हर symbol का price input दिखेगा।", color = Muted, fontSize = 12.sp)
+                        if (!positionsLoaded) {
+                            Text("खुली positions लोड करने के लिए Account Refresh दबाएँ।", color = Muted, fontSize = 12.sp)
+                        } else if (positions.isEmpty()) {
+                            Text("अभी कोई खुली paper position नहीं है। बंद ट्रेड का P&L ऊपर दिख रहा है।", color = Muted, fontSize = 12.sp)
                         } else {
                             positions.forEach { position ->
                                 OutlinedTextField(
@@ -169,13 +174,15 @@ private fun QuantumApp() {
                                     onValueChange = { priceInputs[position.symbol] = it },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
-                                    label = { Text("${position.symbol} का current price (₹)") },
-                                    placeholder = { Text("जैसे 110.50") }
+                                    label = { Text("${position.symbol} · Qty ${position.quantity} · Avg ₹%.2f".format(position.averageCost)) },
+                                    placeholder = { Text("Current price ₹ में डालें") }
                                 )
                             }
                         }
                         Button(
-                            enabled = !busy && positions.isNotEmpty() && positions.all { (priceInputs[it.symbol]?.toDoubleOrNull() ?: 0.0) > 0.0 },
+                            enabled = !busy && positions.isNotEmpty() && positions.all { position ->
+                                priceInputs[position.symbol]?.toDoubleOrNull()?.let { it.isFinite() && it > 0.0 } == true
+                            },
                             onClick = {
                                 busy = true
                                 scope.launch {
