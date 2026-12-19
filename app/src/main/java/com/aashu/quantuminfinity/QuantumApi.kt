@@ -225,6 +225,40 @@ internal object QuantumApi {
         }
     }
 
+
+    fun walkForward(payload: String, trainSize: String, testSize: String, fastPeriod: String, slowPeriod: String): String {
+        return try {
+            if (payload.toByteArray(Charsets.UTF_8).size > 900_000) {
+                return "Candles JSON 900 KB limit से बड़ा है।"
+            }
+            val source = JSONObject(payload)
+            val candles = source.optJSONArray("candles")
+                ?: return "JSON में candles array जरूरी है।"
+            val train = trainSize.toIntOrNull() ?: return "Training candles संख्या सही डालें।"
+            val test = testSize.toIntOrNull() ?: return "Testing candles संख्या सही डालें।"
+            val fast = fastPeriod.toIntOrNull() ?: return "Fast EMA period सही डालें।"
+            val slow = slowPeriod.toIntOrNull() ?: return "Slow EMA period सही डालें।"
+            post("/api/v1/backtest/walk-forward", JSONObject()
+                .put("candles", candles)
+                .put("strategy", "ema_crossover")
+                .put("train_size", train)
+                .put("test_size", test)
+                .put("fast_period", fast)
+                .put("slow_period", slow)
+            ) { json ->
+                val folds = json.optJSONArray("folds")
+                val detail = if (folds == null) "No fold details" else
+                    (0 until folds.length()).joinToString("\\n") { index ->
+                        val fold = folds.optJSONObject(index)
+                        "Fold ${fold?.optInt("fold", index + 1)} · ${fold?.optString("test_start")} → ${fold?.optString("test_end")} · Return ${fold?.opt("return_pct")}% · DD ${fold?.opt("max_drawdown_pct")}%"
+                    }
+                "WALK-FORWARD · ${json.optInt("fold_count")} folds\\nAverage fold return: ${json.opt("average_fold_return_pct")}%\\nWorst fold return: ${json.opt("worst_fold_return_pct")}%\\nWorst fold drawdown: ${json.opt("worst_fold_drawdown_pct")}%\\nTotal trades: ${json.optInt("total_trade_count")}\\n$detail\\nHistorical simulation only · unverified data · no orders created."
+            }
+        } catch (e: Exception) {
+            "Walk-forward failed: ${e.message ?: "invalid input"}"
+        }
+    }
+
     private fun post(path: String, payload: JSONObject, render: (JSONObject) -> String): String {
         var connection: HttpURLConnection? = null
         return try {
