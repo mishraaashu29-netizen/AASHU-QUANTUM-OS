@@ -29,7 +29,7 @@ def test_sell_records_realized_pnl_after_fees(tmp_path):
     assert round(result["realized_pnl_delta"], 2) == 19.79
     snap = ledger.snapshot()
     assert snap["positions"] == []
-    assert round(snap["realized_pnl_after_fees"], 2) == 19.85
+    assert round(snap["realized_pnl_after_fees"], 2) == 19.79
 
 
 def test_sell_cannot_create_short_position(tmp_path):
