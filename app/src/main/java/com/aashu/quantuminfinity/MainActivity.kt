@@ -237,31 +237,6 @@ private fun QuantumApp() {
                 InfoCard("PORTFOLIO RISK RESULT", "Exposure · concentration · stop risk", portfolioRiskResult)
 
 
-                Text("WALK-FORWARD VALIDATION · BACKTEST ONLY", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text("Existing OHLC candles पर EMA crossover के अलग training/testing windows जाँचें।", color = Muted, fontSize = 12.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(value = walkTrainSize, onValueChange = { walkTrainSize = it }, modifier = Modifier.weight(1f), label = { Text("Train bars") }, singleLine = true)
-                    OutlinedTextField(value = walkTestSize, onValueChange = { walkTestSize = it }, modifier = Modifier.weight(1f), label = { Text("Test bars") }, singleLine = true)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(value = walkFastPeriod, onValueChange = { walkFastPeriod = it }, modifier = Modifier.weight(1f), label = { Text("Fast EMA") }, singleLine = true)
-                    OutlinedTextField(value = walkSlowPeriod, onValueChange = { walkSlowPeriod = it }, modifier = Modifier.weight(1f), label = { Text("Slow EMA") }, singleLine = true)
-                }
-                Button(
-                    enabled = !busy && candleJson.isNotBlank(),
-                    onClick = {
-                        busy = true
-                        scope.launch {
-                            walkForwardResult = withContext(Dispatchers.IO) {
-                                QuantumApi.walkForward(candleJson, walkTrainSize, walkTestSize, walkFastPeriod, walkSlowPeriod)
-                            }
-                            busy = false
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Run Walk-Forward Backtest") }
-                InfoCard("OUT-OF-SAMPLE RESULTS", "Historical simulation · not a prediction", walkForwardResult)
-
                 Text("MULTI-TIMEFRAME AI COUNCIL · PAPER RESEARCH", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 OutlinedTextField(
                     value = multiTimeframeJson,
@@ -312,6 +287,31 @@ private fun QuantumApp() {
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Run Research") }
+
+                Text("WALK-FORWARD VALIDATION · BACKTEST ONLY", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Existing OHLC candles पर EMA crossover के अलग training/testing windows जाँचें।", color = Muted, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(value = walkTrainSize, onValueChange = { walkTrainSize = it }, modifier = Modifier.weight(1f), label = { Text("Train bars") }, singleLine = true)
+                    OutlinedTextField(value = walkTestSize, onValueChange = { walkTestSize = it }, modifier = Modifier.weight(1f), label = { Text("Test bars") }, singleLine = true)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(value = walkFastPeriod, onValueChange = { walkFastPeriod = it }, modifier = Modifier.weight(1f), label = { Text("Fast EMA") }, singleLine = true)
+                    OutlinedTextField(value = walkSlowPeriod, onValueChange = { walkSlowPeriod = it }, modifier = Modifier.weight(1f), label = { Text("Slow EMA") }, singleLine = true)
+                }
+                Button(
+                    enabled = !busy && candleJson.isNotBlank(),
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            walkForwardResult = withContext(Dispatchers.IO) {
+                                QuantumApi.walkForward(candleJson, walkTrainSize, walkTestSize, walkFastPeriod, walkSlowPeriod)
+                            }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Run Walk-Forward Backtest") }
+                InfoCard("OUT-OF-SAMPLE RESULTS", "Historical simulation · not a prediction", walkForwardResult)
 
                 Text("TIMEFRAME AGGREGATION · UTC ALIGNED", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
