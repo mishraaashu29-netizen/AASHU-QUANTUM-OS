@@ -54,6 +54,8 @@ def test_research_returns_council_report_without_order():
     assert status == "200 OK"
     assert body["ok"] is True
     assert body["report"]["research"]["mode"] == "RESEARCH_ONLY"
+    assert len(body["report"]["research"]["smc_history"]) == len(candles())
+    assert body["report"]["research"]["smc_history"][-1]["index"] == len(candles()) - 1
     assert body["report"]["data"]["live_verified"] is False
     assert body["report"]["live_orders_enabled"] is False
     assert body["report"]["paper_order_created"] is False
