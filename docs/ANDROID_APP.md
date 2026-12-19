@@ -38,8 +38,8 @@ The app currently targets `http://127.0.0.1:8000`. Start the Python API on the s
 ## Known limitations
 
 - The app does not start Termux or the Python API.
-- Research currently accepts pasted JSON candles only; a native CSV importer and interactive chart controls are not yet implemented.
-- The SMC chart is a static view of up to 120 submitted candles. FVG dots indicate event occurrence, not measured gap zones.
+- Research currently accepts pasted JSON candles only; a native CSV importer is not yet implemented. The chart includes 30/60/120-candle view selectors, but does not yet support pinch-zoom, drag-to-pan, or timeframe aggregation.
+- The chart displays up to 120 submitted candles with selectable 30/60/120-candle windows. It does not resample candles into 1m/5m/15m or other timeframes. FVG dots indicate event occurrence, not measured gap zones.
 - Paper kill-switch and trade-history views are integrated; order entry remains intentionally out of scope for this Android foundation.
 - The local API address is currently fixed in `QuantumApi.kt`.
 - This foundation is not a production trading app.
