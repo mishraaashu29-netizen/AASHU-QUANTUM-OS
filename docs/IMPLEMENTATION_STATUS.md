@@ -12,6 +12,7 @@ Last reviewed: 2026-12-19
 | Portfolio valuation | TESTED | User-supplied marks; incomplete marks withhold total equity/P&L |
 | Risk-budget position sizing | IMPLEMENTED | Risk-budget and notional caps; paper estimate only |
 | Multi-timeframe alignment | IMPLEMENTED | Deterministic council compares 2–6 separately supplied candle sets |
+| Walk-forward backtesting | IMPLEMENTED | Sequential train/test folds, causal next-bar execution and fee/slippage assumptions |
 | Portfolio risk assessment | TESTED | Gross exposure, concentration and aggregate stop-distance risk |
 | Android app shell | TESTED IN CI | Jetpack Compose debug build and unit tests passed on PR #20 head |
 | Android local network policy | TESTED IN CI | Cleartext denied by default; localhost exception; Android CI run 50477864131 passed |
@@ -23,15 +24,20 @@ Last reviewed: 2026-12-19
 - API health, market coverage, virtual portfolio, persistent kill switch and paper-trade CSV history.
 - Risk-budget position sizing and portfolio-level risk assessment.
 - OHLC research, SMC chart, indicator overlays, timeframe aggregation, candle-window selection, drag-to-pan and pinch-to-zoom.
+- Walk-forward EMA crossover validation panel using user-supplied OHLC data; fold-level return and drawdown summary.
 - Multi-timeframe council UI accepts 2–6 independently supplied timeframe candle arrays and reports alignment, per-timeframe decision and candle count.
+- Walk-forward backtest panel uses the supplied OHLC candles, configurable training/test window sizes and fast/slow EMA periods.
 - Android app uses `http://localhost:8000`; the Python API is loopback-only. Android does not start Termux or the Python API.
 
 ## Research and risk behavior
 
 - Research agents are deterministic heuristics, not a connected LLM or validated profitable strategy.
 - Multi-timeframe output is ALIGNED only when every supplied timeframe independently agrees on BUY or SELL. Conflicts, partial agreement and no direction fail closed to WAIT.
+- Walk-forward backtesting reports sequential out-of-sample folds, average/median return, positive/negative/flat fold counts and worst fold drawdown. Each fold resets to the same virtual cash; no strategy profitability or future performance is implied.
 - The caller must ensure timeframe datasets refer to the same instrument and suitable periods; their timestamps and cadence are not automatically synchronized.
-- Portfolio risk inputs and mark prices are user-supplied and unverified. Short positions, fees, spread, slippage, gaps and stop execution uncertainty are not modeled.
+- Walk-forward backtesting evaluates sequential out-of-sample windows. Signals see only prior bars and execute at the next bar open with configured fees and adverse slippage. Each fold resets to the same initial cash; overlapping test windows are possible when step size is smaller than test size.
+- The built-in EMA crossover is a basic historical benchmark, not a validated trading edge. Results are not predictions; no parameter optimization or profit guarantee is implied.
+- Portfolio risk inputs and mark prices are user-supplied and unverified. Short positions, fees, spread, slippage, gaps and stop execution uncertainty are not modeled in portfolio risk assessment.
 - Position sizing excludes fees, spread, slippage, gaps and stop execution uncertainty.
 
 ## Security and release limitations
@@ -48,6 +54,7 @@ Last reviewed: 2026-12-19
 - PR #19 Android CI passed: run 50477743768; debug artifact 17306051156.
 - PR #20 Python CI passed: run 50477871032.
 - PR #20 Android CI passed: run 50477864131; debug artifact 17305064961.
+- PR #21 Python CI passed: runs 50479130595 and 50479137331; Android CI was pending when the walk-forward branch was started.
 
 ## Release rule
 

@@ -14,6 +14,7 @@ from aashu_quantum.paper.ledger import PaperLedger
 from aashu_quantum.risk.sizing import calculate_position_size
 from aashu_quantum.risk.portfolio import assess_portfolio_positions
 from aashu_quantum.agents.multi_timeframe import analyze_multi_timeframe
+from aashu_quantum.quant.walk_forward import run_walk_forward, ema_crossover_signal
 
 MAX_BODY_BYTES = 1_000_000
 WEB_ROOT = Path(__file__).resolve().parents[3] / "web"
@@ -67,7 +68,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment"}
+        allowed_post = {"/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/backtest/walk-forward"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -129,6 +130,28 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                     quantity_step=payload.get("quantity_step", 1.0),
                 )
                 return _response(start_response, "200 OK" if result["approved"] else "400 Bad Request", result)
+            if path == "/api/v1/backtest/walk-forward":
+                candles = payload.get("candles")
+                if not isinstance(candles, list):
+                    raise ValueError("candles must be an array")
+                strategy_name = payload.get("strategy", "ema_crossover")
+                if strategy_name != "ema_crossover":
+                    raise ValueError("only ema_crossover strategy is currently supported")
+                fast_period = payload.get("fast_period", 20)
+                slow_period = payload.get("slow_period", 50)
+                strategy = lambda history: ema_crossover_signal(
+                    history, fast_period=fast_period, slow_period=slow_period
+                )
+                result = run_walk_forward(
+                    candles, strategy,
+                    train_size=payload.get("train_size", 60),
+                    test_size=payload.get("test_size", 20),
+                    step_size=payload.get("step_size"),
+                    initial_cash=payload.get("initial_cash", 100_000.0),
+                    fee_rate=payload.get("fee_rate", 0.0005),
+                    slippage_rate=payload.get("slippage_rate", 0.0005),
+                )
+                return _response(start_response, "200 OK", result)
             if path == "/api/v1/research/multi-timeframe":
                 frames = payload.get("frames")
                 if not isinstance(frames, dict):

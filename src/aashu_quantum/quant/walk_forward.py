@@ -1,0 +1,121 @@
+"""Walk-forward out-of-sample evaluation with causal next-bar execution."""
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any, Callable
+
+from aashu_quantum.data.quality import validate_candles
+from aashu_quantum.features.indicators import ema
+from aashu_quantum.quant.backtest import run_backtest
+
+SignalFunction = Callable[[Sequence[Mapping[str, Any]]], int]
+
+
+def ema_crossover_signal(
+    history: Sequence[Mapping[str, Any]], *, fast_period: int = 20, slow_period: int = 50
+) -> int:
+    """Return a simple EMA trend position using only the supplied history."""
+    for name, value in (("fast_period", fast_period), ("slow_period", slow_period)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 2:
+            raise ValueError(f"{name} must be an integer of at least 2")
+    if fast_period >= slow_period:
+        raise ValueError("fast_period must be less than slow_period")
+    if len(history) < slow_period:
+        return 0
+    closes = [float(row["close"]) for row in history]
+    fast = ema(closes, fast_period)[-1]
+    slow = ema(closes, slow_period)[-1]
+    if fast is None or slow is None:
+        return 0
+    return 1 if fast > slow else -1 if fast < slow else 0
+
+
+def run_walk_forward(
+    candles: Sequence[Mapping[str, Any]],
+    strategy: SignalFunction,
+    *,
+    train_size: int,
+    test_size: int,
+    step_size: int | None = None,
+    initial_cash: float = 100_000.0,
+    fee_rate: float = 0.0005,
+    slippage_rate: float = 0.0005,
+) -> dict[str, Any]:
+    """Evaluate sequential test windows; each signal sees only bars before its fill."""
+    for name, value in (("train_size", train_size), ("test_size", test_size)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"{name} must be a positive integer")
+    step = test_size if step_size is None else step_size
+    if isinstance(step, bool) or not isinstance(step, int) or step < 1:
+        raise ValueError("step_size must be a positive integer")
+    if not callable(strategy):
+        raise ValueError("strategy must be callable")
+
+    rows = validate_candles(candles)["candles"]
+    if train_size < 2:
+        raise ValueError("train_size must be at least 2")
+    if len(rows) <= train_size:
+        raise ValueError("candles must extend beyond the training window")
+
+    folds: list[dict[str, Any]] = []
+    start = train_size
+    while start < len(rows):
+        end = min(start + test_size, len(rows))
+        # Include the final training bar as a non-traded warm-up anchor. The
+        # backtester evaluates signals before each subsequent test-bar open.
+        context = rows[: start - 1]
+        test_with_anchor = rows[start - 1 : end]
+
+        def contextual_strategy(history: Sequence[Mapping[str, Any]]) -> int:
+            return strategy(tuple(context) + tuple(history))
+
+        result = run_backtest(
+            test_with_anchor,
+            contextual_strategy,
+            initial_cash=initial_cash,
+            fee_rate=fee_rate,
+            slippage_rate=slippage_rate,
+        )
+        folds.append({
+            "fold": len(folds) + 1,
+            "train_start": rows[0]["timestamp"],
+            "train_end": rows[start - 1]["timestamp"],
+            "test_start": rows[start]["timestamp"],
+            "test_end": rows[end - 1]["timestamp"],
+            "test_candle_count": end - start,
+            "return_pct": result["return_pct"],
+            "max_drawdown_pct": result["max_drawdown_pct"],
+            "net_pnl": result["net_pnl"],
+            "trade_count": result["trade_count"],
+            "total_fees": result["total_fees"],
+            "estimated_slippage_cost": result["estimated_slippage_cost"],
+            "open_position": result["open_position"],
+        })
+        start += step
+
+    if not folds:
+        raise ValueError("no out-of-sample folds could be created")
+    returns = [fold["return_pct"] for fold in folds]
+    return {
+        "mode": "WALK_FORWARD_BACKTEST_ONLY",
+        "fold_count": len(folds),
+        "train_size": train_size,
+        "test_size": test_size,
+        "step_size": step,
+        "average_fold_return_pct": sum(returns) / len(returns),
+        "median_fold_return_pct": sorted(returns)[len(returns) // 2] if len(returns) % 2 else (sorted(returns)[len(returns) // 2 - 1] + sorted(returns)[len(returns) // 2]) / 2,
+        "positive_fold_count": sum(value > 0 for value in returns),
+        "negative_fold_count": sum(value < 0 for value in returns),
+        "flat_fold_count": sum(value == 0 for value in returns),
+        "positive_fold_ratio": sum(value > 0 for value in returns) / len(returns),
+        "worst_fold_return_pct": min(returns),
+        "worst_fold_drawdown_pct": max(fold["max_drawdown_pct"] for fold in folds),
+        "total_trade_count": sum(fold["trade_count"] for fold in folds),
+        "total_fees": sum(fold["total_fees"] for fold in folds),
+        "folds": folds,
+        "data_kind": "USER_SUPPLIED_UNVERIFIED_CANDLES",
+        "live_verified": False,
+        "live_orders_enabled": False,
+        "orders_created": False,
+        "disclaimer": "Out-of-sample historical simulation is not a prediction or evidence of future profitability. Folds reset to the same initial cash and may overlap when step_size is smaller than test_size.",
+    }

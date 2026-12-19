@@ -1,0 +1,79 @@
+import pytest
+
+from aashu_quantum.quant.walk_forward import ema_crossover_signal, run_walk_forward
+
+
+def bars(count=100):
+    result = []
+    for index in range(count):
+        close = 100 + index * 0.15 + (index % 7) * 0.08
+        result.append({
+            "timestamp": f"2026-01-{1 + index // 24:02d}T{index % 24:02d}:00:00+00:00",
+            "open": close - 0.05,
+            "high": close + 0.3,
+            "low": close - 0.3,
+            "close": close,
+            "volume": 10,
+        })
+    return result
+
+
+def test_walk_forward_uses_sequential_out_of_sample_folds():
+    result = run_walk_forward(
+        bars(), lambda history: 1 if len(history) >= 50 else 0,
+        train_size=60, test_size=15,
+    )
+    assert result["fold_count"] == 3
+    assert result["folds"][0]["train_end"] < result["folds"][0]["test_start"]
+    assert result["folds"][0]["test_candle_count"] == 15
+    assert result["folds"][-1]["test_candle_count"] == 10
+    assert result["live_verified"] is False
+    assert result["orders_created"] is False
+    assert result["positive_fold_count"] + result["negative_fold_count"] + result["flat_fold_count"] == 3
+    assert 0 <= result["positive_fold_ratio"] <= 1
+    assert isinstance(result["median_fold_return_pct"], float)
+
+
+def test_strategy_never_sees_current_or_future_test_bar():
+    data = bars(90)
+    seen = []
+    def strategy(history):
+        seen.append(history[-1]["timestamp"])
+        return 0
+    result = run_walk_forward(data, strategy, train_size=60, test_size=10)
+    assert result["fold_count"] == 3
+    assert seen[0] == data[59]["timestamp"]
+    assert seen[1] == data[60]["timestamp"]
+    assert seen[2] == data[61]["timestamp"]
+
+
+def test_walk_forward_supports_explicit_rolling_step():
+    result = run_walk_forward(bars(100), lambda history: 0,
+                              train_size=60, test_size=20, step_size=10)
+    assert result["fold_count"] == 4
+    assert result["folds"][0]["test_start"] == bars(100)[60]["timestamp"]
+    assert result["folds"][1]["test_start"] == bars(100)[70]["timestamp"]
+    assert result["folds"][2]["test_start"] == bars(100)[80]["timestamp"]
+    assert result["folds"][3]["test_start"] == bars(100)[90]["timestamp"]
+
+
+def test_ema_crossover_waits_until_slow_lookback_exists():
+    assert ema_crossover_signal(bars(49), fast_period=10, slow_period=50) == 0
+    assert ema_crossover_signal(bars(60), fast_period=10, slow_period=50) in (-1, 0, 1)
+
+
+@pytest.mark.parametrize("train,test,step", [(1, 5, None), (10, 0, None), (10, 5, 0), (True, 5, None)])
+def test_walk_forward_rejects_invalid_window_sizes(train, test, step):
+    with pytest.raises(ValueError):
+        run_walk_forward(bars(40), lambda history: 0,
+                         train_size=train, test_size=test, step_size=step)
+
+
+def test_walk_forward_requires_out_of_sample_data():
+    with pytest.raises(ValueError):
+        run_walk_forward(bars(20), lambda history: 0, train_size=20, test_size=5)
+
+
+def test_ema_crossover_rejects_invalid_periods():
+    with pytest.raises(ValueError):
+        ema_crossover_signal(bars(), fast_period=50, slow_period=20)
