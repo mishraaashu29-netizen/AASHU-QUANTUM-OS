@@ -1,0 +1,61 @@
+import json
+
+from aashu_quantum.paper.ledger import PaperLedger
+
+
+def order(request_id="one", **changes):
+    value = {"request_id": request_id, "symbol": "DEMO", "side": "BUY",
+             "quantity": 2, "reference_price": 100.0, "stop_price": 99.0}
+    value.update(changes)
+    return value
+
+
+def test_persistent_buy_and_snapshot(tmp_path):
+    path = tmp_path / "ledger.sqlite3"
+    ledger = PaperLedger(path)
+    result = ledger.execute(order())
+    assert result["executed"] is True
+    snap = PaperLedger(path).snapshot()
+    assert snap["cash"] == 100000 - 200 - 0.1
+    assert snap["positions"] == [{"symbol": "DEMO", "quantity": 2.0, "average_cost": 100.05}]
+    assert snap["live_orders_enabled"] is False
+
+
+def test_sell_records_realized_pnl_after_fees(tmp_path):
+    ledger = PaperLedger(tmp_path / "ledger.sqlite3")
+    assert ledger.execute(order())["executed"]
+    result = ledger.execute(order("two", side="SELL", reference_price=110, stop_price=111))
+    assert result["executed"]
+    assert round(result["realized_pnl_delta"], 2) == 19.85
+    snap = ledger.snapshot()
+    assert snap["positions"] == []
+    assert round(snap["realized_pnl_after_fees"], 2) == 19.85
+
+
+def test_sell_cannot_create_short_position(tmp_path):
+    result = PaperLedger(tmp_path / "ledger.sqlite3").execute(
+        order(side="SELL", stop_price=101))
+    assert result["reason"] == "SELL_EXCEEDS_LONG_POSITION"
+
+
+def test_request_id_prevents_duplicate_execution(tmp_path):
+    ledger = PaperLedger(tmp_path / "ledger.sqlite3")
+    assert ledger.execute(order())["executed"]
+    duplicate = ledger.execute(order())
+    assert duplicate["reason"] == "DUPLICATE_REQUEST_ID"
+    assert len(ledger.snapshot()["trades"]) == 1
+
+
+def test_rejected_order_does_not_create_trade(tmp_path):
+    ledger = PaperLedger(tmp_path / "ledger.sqlite3")
+    result = ledger.execute(order(quantity=1000))
+    assert not result["executed"]
+    assert ledger.snapshot()["trades"] == []
+
+
+def test_kill_switch_blocks_execution(tmp_path):
+    ledger = PaperLedger(tmp_path / "ledger.sqlite3")
+    with ledger._connect() as db:
+        db.execute("UPDATE portfolio SET kill_switch=1 WHERE id=1")
+    result = ledger.execute(order())
+    assert result["reason"] == "KILL_SWITCH_ACTIVE"
