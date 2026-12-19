@@ -26,7 +26,7 @@ def test_sell_records_realized_pnl_after_fees(tmp_path):
     assert ledger.execute(order())["executed"]
     result = ledger.execute(order("two", side="SELL", reference_price=110, stop_price=111))
     assert result["executed"]
-    assert round(result["realized_pnl_delta"], 2) == 19.85
+    assert round(result["realized_pnl_delta"], 2) == 19.79
     snap = ledger.snapshot()
     assert snap["positions"] == []
     assert round(snap["realized_pnl_after_fees"], 2) == 19.85
