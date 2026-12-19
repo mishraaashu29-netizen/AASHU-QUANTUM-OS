@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#071426">
+  <title>AASHU QUANTUM INFINITY</title>
+  <link rel="stylesheet" href="/assets/dashboard.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/dashboard"><span class="brand-mark">AQ</span><span>AASHU <b>QUANTUM</b><small>INFINITY · RESEARCH OS</small></span></a>
+    <div class="system-status"><i id="health-dot"></i><span id="health-label">API जाँच रहे हैं…</span></div>
+  </header>
+  <main class="shell">
+    <section class="hero">
+      <div><p class="eyebrow">QUANT RESEARCH WORKSPACE</p><h1>Market intelligence.<br><em>Risk-first decisions.</em></h1><p class="muted">एक ही जगह पर research council, market coverage और सुरक्षित paper-only analysis.</p></div>
+      <div class="hero-orb" aria-hidden="true"><span>◈</span><small>AI / QUANT</small></div>
+    </section>
+    <section class="stats" aria-label="System overview">
+      <article class="stat"><span>System mode</span><strong>PAPER ONLY</strong><small>Real orders disabled</small></article>
+      <article class="stat"><span>Live market feeds</span><strong id="feed-status">NOT CONNECTED</strong><small id="feed-note">Provider integration pending</small></article>
+      <article class="stat"><span>Research engine</span><strong id="engine-status">CHECKING</strong><small>Deterministic agent council</small></article>
+    </section>
+    <section class="workspace">
+      <div class="panel research-panel">
+        <div class="panel-heading"><div><p class="eyebrow">01 / ANALYSIS</p><h2>Run market research</h2></div><span class="tag">PAPER · SAFE</span></div>
+        <p class="muted">अपनी OHLC/CSV candle file upload करें। कम-से-कम 55 सही और क्रमबद्ध candles चाहिए। Data को live verified नहीं माना जाएगा।</p>
+        <label class="upload" for="csv-file"><span class="upload-icon">⇧</span><b>CSV file चुनें</b><small>timestamp, open, high, low, close · volume optional</small><input id="csv-file" type="file" accept=".csv,text/csv"></label>
+        <div class="file-meta" id="file-meta">अभी कोई file नहीं चुनी गई</div>
+        <button id="analyze-btn" class="primary" disabled>Run AI research <span>→</span></button>
+        <p id="action-status" class="action-status" role="status">Analysis चलाने के लिए CSV चुनें।</p>
+        <div class="disclaimer">Research output educational है, financial advice या profit guarantee नहीं।</div>
+      </div>
+      <aside class="panel coverage-panel">
+        <p class="eyebrow">02 / MARKET UNIVERSE</p><h2>Coverage map</h2>
+        <p class="muted">Market categories planned हैं; connected feeds अलग से integrate होंगे।</p>
+        <div id="market-list" class="market-list"><span class="market-chip">Loading…</span></div>
+        <div class="notice"><span>ⓘ</span><p><b>No live data connected</b><br>इस dashboard पर कोई live price या trading signal fabricate नहीं किया जाता।</p></div>
+      </aside>
+    </section>
+    <section class="panel results-panel">
+      <div class="panel-heading"><div><p class="eyebrow">03 / RESEARCH OUTPUT</p><h2>Analysis report</h2></div><span class="tag" id="report-tag">WAITING</span></div>
+      <div id="report-empty" class="empty"><span>◌</span><b>अभी report उपलब्ध नहीं है</b><small>CSV upload करके research शुरू करें।</small></div>
+      <pre id="report-output" class="report-output" hidden></pre>
+    </section>
+    <footer><span>AASHU QUANTUM INFINITY</span><span>Local research workspace · No broker connection</span></footer>
+  </main>
+  <script src="/assets/dashboard.js" defer></script>
+</body>
+</html>
