@@ -1,6 +1,8 @@
 package com.aashu.quantuminfinity
 
 import org.json.JSONObject
+import org.json.JSONArray
+import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -19,6 +21,31 @@ internal object QuantumApi {
         val list = if (names == null) "No market categories returned" else
             (0 until names.length()).joinToString(" · ") { names.optString(it) }
         "$list\\nCoverage: $coverage\\nLive data: ${if (live) "reported available" else "not connected"}"
+    }
+
+    fun research(payload: String): String {
+        var connection: HttpURLConnection? = null
+        return try {
+            val request = JSONObject(payload)
+            if (request.optJSONArray("candles") == null) return "JSON में candles array जरूरी है।"
+            connection = (URL("$BASE_URL/api/v1/research").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 5000
+                readTimeout = 10000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Accept", "application/json")
+            }
+            OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(request.toString()) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = stream.bufferedReader().use { it.readText() }
+            if (status !in 200..299) "Research API error: HTTP $status\\n$body" else JSONObject(body).toString(2)
+        } catch (e: Exception) {
+            "Research request failed: ${e.message ?: "invalid JSON or connection error"}"
+        } finally {
+            connection?.disconnect()
+        }
     }
 
     fun portfolio(): String = get("/api/v1/paper/portfolio") { json ->
