@@ -63,7 +63,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/research", "/api/v1/paper/orders", "/api/v1/paper/kill-switch"}
+        allowed_post = {"/api/v1/research", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -95,6 +95,11 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                 if not isinstance(enabled, bool):
                     raise ValueError("enabled must be boolean")
                 return _response(start_response, "200 OK", ledger.set_kill_switch(enabled))
+            if path == "/api/v1/paper/valuation":
+                prices = payload.get("prices")
+                if not isinstance(prices, dict):
+                    raise ValueError("prices must be a JSON object mapping symbols to positive mark prices")
+                return _response(start_response, "200 OK", ledger.valuation(prices))
             if path == "/api/v1/paper/orders":
                 result = ledger.execute(payload)
                 status = "200 OK" if result.get("executed") else "409 Conflict"
