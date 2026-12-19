@@ -76,6 +76,16 @@ def run_walk_forward(
             fee_rate=fee_rate,
             slippage_rate=slippage_rate,
         )
+        # Passive long-only benchmark: buy at the first test bar open and
+        # mark at the final test bar close, using the same fee/slippage rates.
+        first_test_open = float(rows[start]["open"])
+        last_test_close = float(rows[end - 1]["close"])
+        benchmark_fill = first_test_open * (1 + slippage_rate)
+        benchmark_quantity = initial_cash / (benchmark_fill * (1 + fee_rate))
+        benchmark_cash = initial_cash - benchmark_quantity * benchmark_fill * (1 + fee_rate)
+        benchmark_equity = benchmark_cash + benchmark_quantity * last_test_close
+        benchmark_return_pct = (benchmark_equity - initial_cash) / initial_cash * 100.0
+
         folds.append({
             "fold": len(folds) + 1,
             "train_start": rows[0]["timestamp"],
@@ -84,6 +94,8 @@ def run_walk_forward(
             "test_end": rows[end - 1]["timestamp"],
             "test_candle_count": end - start,
             "return_pct": result["return_pct"],
+            "buy_hold_return_pct": benchmark_return_pct,
+            "excess_return_vs_buy_hold_pct": result["return_pct"] - benchmark_return_pct,
             "max_drawdown_pct": result["max_drawdown_pct"],
             "net_pnl": result["net_pnl"],
             "trade_count": result["trade_count"],
@@ -96,6 +108,8 @@ def run_walk_forward(
     if not folds:
         raise ValueError("no out-of-sample folds could be created")
     returns = [fold["return_pct"] for fold in folds]
+    benchmark_returns = [fold["buy_hold_return_pct"] for fold in folds]
+    excess_returns = [fold["excess_return_vs_buy_hold_pct"] for fold in folds]
     return {
         "mode": "WALK_FORWARD_BACKTEST_ONLY",
         "fold_count": len(folds),
@@ -103,6 +117,9 @@ def run_walk_forward(
         "test_size": test_size,
         "step_size": step,
         "average_fold_return_pct": sum(returns) / len(returns),
+        "average_buy_hold_return_pct": sum(benchmark_returns) / len(benchmark_returns),
+        "average_excess_return_vs_buy_hold_pct": sum(excess_returns) / len(excess_returns),
+        "positive_excess_fold_count": sum(value > 0 for value in excess_returns),
         "median_fold_return_pct": sorted(returns)[len(returns) // 2] if len(returns) % 2 else (sorted(returns)[len(returns) // 2 - 1] + sorted(returns)[len(returns) // 2]) / 2,
         "positive_fold_count": sum(value > 0 for value in returns),
         "negative_fold_count": sum(value < 0 for value in returns),
@@ -117,5 +134,5 @@ def run_walk_forward(
         "live_verified": False,
         "live_orders_enabled": False,
         "orders_created": False,
-        "disclaimer": "Out-of-sample historical simulation is not a prediction or evidence of future profitability. Folds reset to the same initial cash and may overlap when step_size is smaller than test_size.",
+        "disclaimer": "Out-of-sample historical simulation is not a prediction or evidence of future profitability. Folds reset to the same initial cash and may overlap when step_size is smaller than test_size. Buy-and-hold is a simple long-only benchmark, not a risk-matched portfolio; comparisons do not account for dividends, funding or borrow costs.",
     }
