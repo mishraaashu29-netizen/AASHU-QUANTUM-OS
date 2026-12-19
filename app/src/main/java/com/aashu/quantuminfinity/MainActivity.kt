@@ -75,6 +75,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var targetPackage by remember { mutableStateOf(context.getSharedPreferences(TradingAppWatchService.PREFS, android.content.Context.MODE_PRIVATE).getString(TradingAppWatchService.KEY_TARGET_PACKAGE, "") ?: "") }
     var setupStatus by remember { mutableStateOf("चुने हुए trading app का package name सेव करें।") }
     var apiStatus by remember { mutableStateOf("अभी जाँच नहीं हुई") }
+    var engineEnabled by remember { mutableStateOf(false) }
     var portfolio by remember { mutableStateOf("Portfolio देखने के लिए Refresh दबाएँ।") }
     var positions by remember { mutableStateOf<List<PaperPosition>>(emptyList()) }
     var positionsLoaded by remember { mutableStateOf(false) }
@@ -128,8 +129,26 @@ private fun QuantumApp(openResearch: Boolean = false) {
                         Text("ध्यान दें: Android में इस सुविधा को स्वयं ON करना होगा। यह reminder देता है; अपने आप screenshot capture या trade नहीं करता।", color = Muted, fontSize = 12.sp)
                     }
                     "HOME" -> {
-                        InfoCard("सिस्टम", "PAPER ONLY", "असली पैसे से ट्रेडिंग बंद है।")
-                        InfoCard("कनेक्शन", apiStatus, "अपने फोन पर Python API चलने पर ही कनेक्ट होगा।")
+                        InfoCard("AASHU QUANTUM INFINITY", "PAPER TRADING OS", "AI Research · Market Analysis · Risk Protection")
+                        Button(
+                            onClick = { engineEnabled = !engineEnabled },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth().height(112.dp),
+                            shape = RoundedCornerShape(28.dp)
+                        ) {
+                            Text(
+                                if (engineEnabled) "●  SYSTEM ON" else "⏻  SYSTEM OFF",
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                        InfoCard(
+                            "सिस्टम स्थिति",
+                            if (engineEnabled) "ON · डेटा की प्रतीक्षा" else "OFF · बंद",
+                            if (engineEnabled) "सिस्टम ON है, लेकिन verified live market feed अभी जुड़ी नहीं है। इसलिए कोई live signal या automatic paper order नहीं बनाया जा रहा।"
+                            else "बड़ा ON बटन दबाकर रिसर्च मोड चालू करें। OFF दबाकर बंद करें।"
+                        )
+                        InfoCard("मार्केट डेटा", apiStatus, "Live feed अभी उपलब्ध/कनेक्ट नहीं है। कोई नकली live price नहीं दिखाई जाएगी।")
                         Button(
                             enabled = !busy,
                             onClick = {
@@ -139,13 +158,13 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                     busy = false
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(if (busy) "जाँच हो रही है..." else "कनेक्शन जाँचें") }
-                        Button(onClick = { tab = "RESEARCH" }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
-                            Text("मार्केट की जाँच शुरू करें")
+                            modifier = Modifier.fillMaxWidth().height(54.dp)
+                        ) { Text(if (busy) "जाँच हो रही है..." else "API कनेक्शन जाँचें", fontSize = 16.sp) }
+                        OutlinedButton(onClick = { tab = "RESEARCH" }, modifier = Modifier.fillMaxWidth().height(52.dp), enabled = !busy) {
+                            Text("AI रिसर्च रिपोर्ट", fontSize = 16.sp)
                         }
-                        OutlinedButton(onClick = { tab = "PORTFOLIO" }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
-                            Text("मेरा Paper Account")
+                        OutlinedButton(onClick = { tab = "PORTFOLIO" }, modifier = Modifier.fillMaxWidth().height(52.dp), enabled = !busy) {
+                            Text("Paper Account", fontSize = 16.sp)
                         }
                     }
                     "RESEARCH" -> {
