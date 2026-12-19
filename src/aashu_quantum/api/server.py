@@ -8,6 +8,7 @@ from wsgiref.simple_server import make_server
 from typing import Any
 from aashu_quantum.data.catalog import market_catalog
 from aashu_quantum.data.quality import validate_candles
+from aashu_quantum.data.resample import aggregate_candles
 from aashu_quantum.orchestration.pipeline import run_research_pipeline
 from aashu_quantum.paper.ledger import PaperLedger
 
@@ -63,7 +64,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/research", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation"}
+        allowed_post = {"/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -90,6 +91,12 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
             payload = json.loads(raw.decode("utf-8"))
             if not isinstance(payload, dict):
                 raise ValueError("request body must be a JSON object")
+            if path == "/api/v1/data/aggregate":
+                candles = payload.get("candles")
+                interval = payload.get("interval_seconds")
+                if not isinstance(candles, list):
+                    raise ValueError("candles must be a JSON array")
+                return _response(start_response, "200 OK", aggregate_candles(candles, interval))
             if path == "/api/v1/paper/kill-switch":
                 enabled = payload.get("enabled")
                 if not isinstance(enabled, bool):
