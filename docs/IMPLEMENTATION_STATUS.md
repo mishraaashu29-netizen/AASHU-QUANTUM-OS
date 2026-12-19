@@ -55,6 +55,16 @@ These details are recorded as reported local state, not as verified GitHub imple
 4. Provider integration only after free-tier limits and data licensing are reviewed.
 5. Dashboard integration against tested API contracts.
 
+## Dashboard API milestone (feature/dashboard-api)
+
+- Added a dependency-free WSGI API using only the Python standard library.
+- Added GET health and market-catalog routes plus POST research route.
+- Research requests validate OHLCV data and call the existing research orchestrator.
+- Client-supplied data is explicitly unverified; live verification requests fail closed.
+- The API has no broker/order route, no database mutation, a 1 MB request limit, no-store responses, and loopback-only server binding.
+- Added API route, validation, data-provenance and safety tests in tests/test_dashboard_api.py.
+- Automated CI is pending; do not mark this milestone verified until GitHub Actions passes.
+
 ## Release rule
 
 A feature is not TESTED until a repeatable test command passes against the committed source. A feature is not VERIFIED until its end-to-end behavior and evidence are recorded. A green documentation commit is not a software release.
