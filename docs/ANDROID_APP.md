@@ -44,3 +44,20 @@ The app currently targets `http://127.0.0.1:8000`. Start the Python API on the s
 - The local API address is currently fixed in `QuantumApi.kt`.
 - This foundation is not a production trading app.
 - A successful GitHub build verifies compilation and unit tests, not installation or runtime behavior on a physical device.
+
+## Opt-in trading app foreground reminder
+
+The Android client includes an optional `TradingAppWatchService` accessibility service.
+When the user explicitly enables it in Android Accessibility Settings and saves one
+target app package name in the Setup tab, it observes only
+`TYPE_WINDOW_STATE_CHANGED` events and compares the foreground package name.
+It does not retrieve window content, read chart text, capture screenshots, tap controls,
+or place orders. A matching app launch posts a notification that opens the AASHU
+Research tab. Notification permission is requested on Android 13 and newer.
+
+This is intentionally a reminder-only first milestone. Automatic screen understanding
+is not implemented: Android requires a separate user-approved screen-capture session
+(MediaProjection), and the user must explicitly share/capture chart data before AI
+analysis. The target package name is currently entered manually; an installed-app
+picker is a future improvement. Accessibility access is optional and can be disabled
+at any time in Android Settings.

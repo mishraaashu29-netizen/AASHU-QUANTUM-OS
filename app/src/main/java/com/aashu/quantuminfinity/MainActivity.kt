@@ -1,6 +1,10 @@
 package com.aashu.quantuminfinity
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -48,14 +52,28 @@ internal data class PaperPosition(val symbol: String, val quantity: Double, val 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { QuantumApp() }
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 8103)
+        }
+        setContent { QuantumApp(openResearch = intent.getBooleanExtra(TradingAppWatchService.EXTRA_OPEN_RESEARCH, false)) }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(TradingAppWatchService.EXTRA_OPEN_RESEARCH, false)) {
+            setContent { QuantumApp(openResearch = true) }
+        }
     }
 }
 
 @Composable
-private fun QuantumApp() {
+private fun QuantumApp(openResearch: Boolean = false) {
     val scope = rememberCoroutineScope()
-    var tab by remember { mutableStateOf("HOME") }
+    val context = LocalContext.current
+    var tab by remember { mutableStateOf(if (openResearch) "RESEARCH" else "HOME") }
+    var targetPackage by remember { mutableStateOf(context.getSharedPreferences(TradingAppWatchService.PREFS, android.content.Context.MODE_PRIVATE).getString(TradingAppWatchService.KEY_TARGET_PACKAGE, "") ?: "") }
+    var setupStatus by remember { mutableStateOf("चुने हुए trading app का package name सेव करें।") }
     var apiStatus by remember { mutableStateOf("अभी जाँच नहीं हुई") }
     var portfolio by remember { mutableStateOf("Portfolio देखने के लिए Refresh दबाएँ।") }
     var positions by remember { mutableStateOf<List<PaperPosition>>(emptyList()) }
@@ -77,7 +95,7 @@ private fun QuantumApp() {
                 Text("AASHU QUANTUM", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text("सरल Trading Research", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    listOf("HOME" to "होम", "RESEARCH" to "जाँच", "PORTFOLIO" to "खाता").forEach { (key, label) ->
+                    listOf("HOME" to "होम", "RESEARCH" to "जाँच", "PORTFOLIO" to "खाता", "SETUP" to "सेटअप").forEach { (key, label) ->
                         if (tab == key) {
                             Button(onClick = { tab = key }, modifier = Modifier.weight(1f), enabled = !busy) { Text(label) }
                         } else {
@@ -87,6 +105,28 @@ private fun QuantumApp() {
                 }
 
                 when (tab) {
+                    "SETUP" -> {
+                        Text("Trading App Watch", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("जब चुना हुआ trading app खुलेगा, AASHU एक research reminder भेजेगा।", color = Muted, fontSize = 13.sp)
+                        OutlinedTextField(
+                            value = targetPackage,
+                            onValueChange = { targetPackage = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Trading app package name") },
+                            placeholder = { Text("उदाहरण: com.example.trading") }
+                        )
+                        Button(onClick = {
+                            context.getSharedPreferences(TradingAppWatchService.PREFS, android.content.Context.MODE_PRIVATE)
+                                .edit().putString(TradingAppWatchService.KEY_TARGET_PACKAGE, targetPackage.trim()).apply()
+                            setupStatus = if (targetPackage.isBlank()) "Watch बंद है। Package name खाली है।" else "Package सेव हो गया। अब नीचे Accessibility Service चालू करें।"
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Trading App सेव करें") }
+                        OutlinedButton(onClick = { context.startActivity(android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Android Accessibility Settings खोलें")
+                        }
+                        InfoCard("स्थिति", "Opt-in Watch", setupStatus + " यह सेवा केवल foreground app का package name देखती है; screen text या screenshot नहीं पढ़ती।")
+                        Text("ध्यान दें: Android में इस सुविधा को स्वयं ON करना होगा। यह reminder देता है; अपने आप screenshot capture या trade नहीं करता।", color = Muted, fontSize = 12.sp)
+                    }
                     "HOME" -> {
                         InfoCard("सिस्टम", "PAPER ONLY", "असली पैसे से ट्रेडिंग बंद है।")
                         InfoCard("कनेक्शन", apiStatus, "अपने फोन पर Python API चलने पर ही कनेक्ट होगा।")
