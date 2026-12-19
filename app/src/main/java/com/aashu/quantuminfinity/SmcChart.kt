@@ -76,8 +76,7 @@ internal fun SmcChart(data: SmcChartData) {
                 val flags = data.structure[data.structure.size - count + index]
                 val centerX = step * (candleIndex + 0.5f)
                 if (flags.fvgBullish || flags.fvgBearish) {
-                    val color = if (flags.fvgBullish) Fvg else Choch
-                    drawLine(color.copy(alpha = 0.8f), Offset(centerX - step, y(candle.close)), Offset(centerX + step, y(candle.close)), strokeWidth = 2f)
+                    drawCircle(Fvg, radius = 3.5f, center = Offset(centerX, top + 14f))
                 }
                 if (flags.bosBullish || flags.bosBearish) {
                     drawCircle(if (flags.bosBullish) Bull else Bear, radius = 3.5f, center = Offset(centerX, bottom - 4f))
