@@ -1,1 +1,1 @@
-Add Android ProGuard baseline
+# Add app-specific rules only when required.
