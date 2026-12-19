@@ -90,9 +90,10 @@ internal object QuantumApi {
         }
     }
 
-    fun openPositions(): List<PaperPosition> {
+    fun openPositions(): List<PaperPosition>? {
         val raw = get("/api/v1/paper/portfolio") { json -> json.optJSONArray("positions")?.toString() ?: "[]" }
         return try {
+            if (!raw.trimStart().startsWith("[")) return null
             val array = org.json.JSONArray(raw)
             (0 until array.length()).mapNotNull { index ->
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
@@ -102,7 +103,7 @@ internal object QuantumApi {
                 if (symbol.isBlank() || !quantity.isFinite() || !average.isFinite()) null
                 else PaperPosition(symbol, quantity, average)
             }
-        } catch (_: Exception) { emptyList() }
+        } catch (_: Exception) { null }
     }
 
     fun valuation(prices: Map<String, Double>): String {
