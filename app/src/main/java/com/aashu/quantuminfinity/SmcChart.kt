@@ -1,7 +1,7 @@
 package com.aashu.quantuminfinity
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,13 +67,23 @@ internal fun SmcChart(data: SmcChartData) {
                 ) { Text("$count", fontSize = 11.sp) }
             }
         }
-        Text("PRICE · SMC · EMA  ·  DRAG HORIZONTALLY TO PAN", color = Color(0xFF59D6E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("PRICE · SMC · EMA  ·  PINCH TO ZOOM · DRAG TO PAN", color = Color(0xFF59D6E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
         Canvas(modifier = Modifier.fillMaxWidth().height(220.dp).pointerInput(data.candles.size, visibleCount) {
-            detectDragGestures { change, dragAmount ->
-                change.consume()
+            detectTransformGestures { _, pan, zoom, _ ->
+                val previousCount = visibleCount
+                val minimumWindow = minOf(10, data.candles.size)
+                val nextCount = (previousCount / zoom).roundToInt()
+                    .coerceIn(minimumWindow, data.candles.size.coerceAtLeast(1))
+                if (nextCount != previousCount) {
+                    val anchor = windowStart + previousCount / 2
+                    visibleCount = nextCount
+                    windowStart = (anchor - nextCount / 2)
+                        .coerceIn(0, (data.candles.size - nextCount).coerceAtLeast(0))
+                }
                 val candleStep = size.width / visibleCount.coerceAtLeast(1)
-                val shift = (-dragAmount.x / candleStep).roundToInt()
-                windowStart = (windowStart + shift).coerceIn(0, (data.candles.size - visibleCount).coerceAtLeast(0))
+                val shift = (-pan.x / candleStep).roundToInt()
+                windowStart = (windowStart + shift)
+                    .coerceIn(0, (data.candles.size - visibleCount).coerceAtLeast(0))
             }
         }) {
             val minPrice = visible.candles.minOf { it.low }
