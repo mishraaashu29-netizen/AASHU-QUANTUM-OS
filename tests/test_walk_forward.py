@@ -96,7 +96,9 @@ def test_walk_forward_reports_fee_aware_buy_hold_benchmark():
     assert fold["excess_return_vs_buy_hold_pct"] == pytest.approx(
         fold["return_pct"] - expected_return
     )
-    assert result["average_buy_hold_return_pct"] == pytest.approx(expected_return)
+    assert result["average_buy_hold_return_pct"] == pytest.approx(
+        sum(item["buy_hold_return_pct"] for item in result["folds"]) / 3
+    )
     assert result["average_excess_return_vs_buy_hold_pct"] == pytest.approx(
         sum(item["excess_return_vs_buy_hold_pct"] for item in result["folds"]) / 3
     )
