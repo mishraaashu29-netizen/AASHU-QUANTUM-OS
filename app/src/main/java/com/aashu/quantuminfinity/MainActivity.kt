@@ -89,6 +89,10 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var apiStatus by remember { mutableStateOf("अभी जाँच नहीं हुई") }
     var engineEnabled by remember { mutableStateOf(false) }
     var portfolio by remember { mutableStateOf("Portfolio देखने के लिए Refresh दबाएँ।") }
+    val fundsPrefs = remember { context.getSharedPreferences("aashu_virtual_funds", android.content.Context.MODE_PRIVATE) }
+    var virtualFunds by remember { mutableStateOf(fundsPrefs.getLong("balance_paise", 100000L) / 100.0) }
+    var customFunds by remember { mutableStateOf("") }
+    var fundsMessage by remember { mutableStateOf("यह अलग local virtual balance है; broker या server balance नहीं।") }
     var positions by remember { mutableStateOf<List<PaperPosition>>(emptyList()) }
     var positionsLoaded by remember { mutableStateOf(false) }
     var positionsLoadFailed by remember { mutableStateOf(false) }
@@ -253,6 +257,55 @@ private fun QuantumApp(openResearch: Boolean = false) {
                     else -> {
                         Text("मेरा Paper Account", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("यह केवल virtual balance और paper trades दिखाता है।", color = Muted, fontSize = 13.sp)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("VIRTUAL FUNDS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("₹" + "%.2f".format(virtualFunds), color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                                Text("Paper Trading के लिए virtual balance", color = Muted, fontSize = 12.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    listOf(500, 1000, 5000).forEach { amount ->
+                                        OutlinedButton(
+                                            onClick = {
+                                                virtualFunds += amount
+                                                fundsPrefs.edit().putLong("balance_paise", (virtualFunds * 100).toLong()).apply()
+                                                fundsMessage = "₹$amount virtual funds जोड़े गए।"
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            enabled = !busy
+                                        ) { Text("+₹$amount") }
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = customFunds,
+                                    onValueChange = { customFunds = it.filter { ch -> ch.isDigit() || ch == '.' }.take(10) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Custom amount (₹)") },
+                                    placeholder = { Text("जैसे 2500") }
+                                )
+                                Button(
+                                    onClick = {
+                                        val amount = customFunds.toDoubleOrNull()
+                                        if (amount != null && amount.isFinite() && amount > 0.0 && amount <= 10000000.0) {
+                                            virtualFunds += amount
+                                            fundsPrefs.edit().putLong("balance_paise", (virtualFunds * 100).toLong()).apply()
+                                            fundsMessage = "₹" + "%.2f".format(amount) + " virtual funds जोड़े गए।"
+                                            customFunds = ""
+                                        } else {
+                                            fundsMessage = "₹1 से ₹1,00,00,000 तक सही amount डालें।"
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !busy
+                                ) { Text("Add Virtual Funds") }
+                                Text(fundsMessage, color = Muted, fontSize = 11.sp)
+                                Text("नोट: यह केवल इस फोन में सेव होने वाला demo balance है। यह वास्तविक जमा नहीं है और backend Paper Account के balance को नहीं बदलता।", color = Muted, fontSize = 11.sp)
+                            }
+                        }
                         InfoCard("PAPER ACCOUNT", "Virtual Portfolio", portfolio)
                         Button(
                             enabled = !busy,
