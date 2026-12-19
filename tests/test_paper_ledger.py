@@ -76,3 +76,38 @@ def test_trade_csv_export_contains_header_and_trade(tmp_path):
     exported = ledger.export_trades_csv()
     assert "request_id,symbol,side" in exported
     assert "csv-order,DEMO,BUY" in exported
+
+
+def test_valuation_calculates_unrealized_and_total_pnl_without_mutation(tmp_path):
+    ledger = PaperLedger(tmp_path / "ledger.sqlite3")
+    assert ledger.execute(order())[ "executed" ]
+    before = ledger.snapshot()
+    report = ledger.valuation({"DEMO": 110})
+    assert report["complete"] is True
+    assert report["data_kind"] == "USER_SUPPLIED_UNVERIFIED_MARKS"
+    assert report["live_verified"] is False
+    assert report["market_value"] == 220
+    assert round(report["unrealized_pnl"], 2) == 19.9
+    assert round(report["total_pnl_after_fees"], 2) == 19.9
+    assert ledger.snapshot() == before
+
+
+def test_valuation_partial_marks_do_not_claim_total_equity(tmp_path):
+    ledger = PaperLedger(tmp_path / "ledger.sqlite3")
+    ledger.execute(order())
+    ledger.execute(order("second", symbol="OTHER", reference_price=50, stop_price=49.5))
+    report = ledger.valuation({"DEMO": 105})
+    assert report["complete"] is False
+    assert report["missing_symbols"] == ["OTHER"]
+    assert report["equity"] is None
+    assert report["unrealized_pnl"] is None
+
+
+def test_valuation_rejects_unknown_or_invalid_prices(tmp_path):
+    ledger = PaperLedger(tmp_path / "ledger.sqlite3")
+    ledger.execute(order())
+    import pytest
+    with pytest.raises(ValueError):
+        ledger.valuation({"OTHER": 10})
+    with pytest.raises(ValueError):
+        ledger.valuation({"DEMO": float("nan")})

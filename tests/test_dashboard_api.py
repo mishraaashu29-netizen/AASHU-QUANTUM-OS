@@ -196,3 +196,26 @@ def test_paper_trade_csv_export_route(tmp_path):
     assert captured["status"] == "200 OK"
     assert "text/csv" in captured["headers"]["Content-Type"]
     assert "csv-api-1,DEMO,BUY" in output
+
+
+def test_paper_valuation_api_marks_are_unverified_and_not_persisted(tmp_path):
+    app = create_app(tmp_path / "paper.sqlite3")
+    order_payload = {"request_id": "valuation-buy", "symbol": "DEMO", "side": "BUY",
+                     "quantity": 1, "reference_price": 100, "stop_price": 99}
+    def post(path, payload):
+        body = json.dumps(payload).encode()
+        captured = {}
+        def start_response(status, headers):
+            captured["status"] = status
+        response = b"".join(app({
+            "REQUEST_METHOD": "POST", "PATH_INFO": path, "CONTENT_TYPE": "application/json",
+            "CONTENT_LENGTH": str(len(body)), "wsgi.input": io.BytesIO(body),
+        }, start_response))
+        return captured["status"], json.loads(response)
+    assert post("/api/v1/paper/orders", order_payload)[1]["executed"]
+    status, valuation = post("/api/v1/paper/valuation", {"prices": {"DEMO": 110}})
+    assert status == "200 OK"
+    assert valuation["live_verified"] is False
+    assert valuation["data_kind"] == "USER_SUPPLIED_UNVERIFIED_MARKS"
+    assert valuation["equity"] is not None
+    assert post("/api/v1/paper/valuation", {"prices": {"DEMO": -1}})[0] == "400 Bad Request"

@@ -209,3 +209,26 @@ killSwitchButton.addEventListener("click", async () => {
     killSwitchButton.disabled = false;
   }
 });
+
+
+byId("valuation-btn").addEventListener("click", async () => {
+  const button = byId("valuation-btn");
+  button.disabled = true;
+  const output = byId("valuation-output");
+  try {
+    const prices = JSON.parse(byId("valuation-prices").value);
+    if (!prices || Array.isArray(prices) || typeof prices !== "object") {
+      throw new Error("Prices को JSON object में लिखें, जैसे {\"DEMO\": 110}");
+    }
+    const report = await api("/api/v1/paper/valuation", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prices })
+    });
+    output.textContent = JSON.stringify(report, null, 2);
+  } catch (error) {
+    output.textContent = `Valuation failed: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+});

@@ -62,6 +62,13 @@
           <button class="primary" type="submit">Simulate paper order →</button>
         </form>
         <div class="paper-actions"><button id="kill-switch-btn" class="secondary" type="button" aria-pressed="false">Enable paper kill switch</button><a class="export-link" href="/api/v1/paper/trades.csv">Export trade journal CSV ↓</a></div>
+        <div class="valuation-box">
+          <h3>Mark-to-market estimate</h3>
+          <p class="muted">अपने पास मौजूद position के current prices भरें। ये user-supplied prices हैं, live-verified नहीं। उदाहरण: {"DEMO": 110}</p>
+          <textarea id="valuation-prices" rows="2" spellcheck="false">{"DEMO": 110}</textarea>
+          <button id="valuation-btn" class="secondary" type="button">Calculate estimated P&amp;L</button>
+          <pre id="valuation-output" class="valuation-output" aria-live="polite">अभी valuation नहीं की गई।</pre>
+        </div>
         <p id="paper-status" class="action-status" role="status">Paper account तैयार है।</p>
       </div>
       <aside class="panel">

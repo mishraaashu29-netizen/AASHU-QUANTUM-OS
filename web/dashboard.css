@@ -8,3 +8,9 @@
 .secondary:disabled{opacity:.6;cursor:wait}
 .export-link{color:#9dc9ff;text-decoration:none;font-weight:700}
 .export-link:hover{text-decoration:underline}
+
+
+.valuation-box{margin-top:20px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#091a2d}
+.valuation-box h3{margin:0 0 8px;font-size:16px}
+.valuation-box textarea{display:block;width:100%;box-sizing:border-box;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:9px;background:#071426;color:var(--text);font:13px/1.5 ui-monospace,monospace;resize:vertical}
+.valuation-output{max-height:280px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#b9d7ff;font-size:12px}

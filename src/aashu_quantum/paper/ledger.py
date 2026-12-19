@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+from datetime import datetime, timezone
 import io
 import json
 import math
@@ -107,6 +108,57 @@ class PaperLedger:
         writer.writerow(["sequence", "request_id", "symbol", "side", "quantity", "fill_price", "fee", "realized_pnl", "created_at", "mode"])
         writer.writerows([tuple(row) for row in rows])
         return output.getvalue()
+
+
+    def valuation(self, mark_prices: dict[str, float]) -> dict[str, Any]:
+        """Calculate non-persistent valuation from explicitly user-supplied, unverified marks."""
+        if not isinstance(mark_prices, dict):
+            raise ValueError("mark_prices must be an object mapping symbols to positive prices")
+        normalized: dict[str, float] = {}
+        for symbol, price in mark_prices.items():
+            if not isinstance(symbol, str) or not symbol or len(symbol) > 40:
+                raise ValueError("mark price symbols must be non-empty strings up to 40 characters")
+            if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(price) or price <= 0:
+                raise ValueError(f"mark price for {symbol} must be finite and positive")
+            normalized[symbol] = float(price)
+        portfolio = self.snapshot()
+        positions = portfolio["positions"]
+        held_symbols = {position["symbol"] for position in positions}
+        unknown = sorted(set(normalized) - held_symbols)
+        if unknown:
+            raise ValueError("mark prices supplied for symbols without open positions: " + ", ".join(unknown))
+        missing = sorted(held_symbols - set(normalized))
+        valued_positions = []
+        unrealized = 0.0
+        market_value = 0.0
+        for position in positions:
+            symbol = position["symbol"]
+            mark = normalized.get(symbol)
+            if mark is None:
+                valued_positions.append({**position, "mark_price": None, "market_value": None, "unrealized_pnl": None})
+                continue
+            value = position["quantity"] * mark
+            pnl = (mark - position["average_cost"]) * position["quantity"]
+            market_value += value
+            unrealized += pnl
+            valued_positions.append({**position, "mark_price": mark, "market_value": value, "unrealized_pnl": pnl})
+        complete = not missing
+        return {
+            "mode": "PAPER_ONLY",
+            "valuation_time_utc": datetime.now(timezone.utc).isoformat(),
+            "data_kind": "USER_SUPPLIED_UNVERIFIED_MARKS",
+            "live_verified": False,
+            "complete": complete,
+            "missing_symbols": missing,
+            "positions": valued_positions,
+            "cash": portfolio["cash"],
+            "market_value": market_value if complete else None,
+            "equity": portfolio["cash"] + market_value if complete else None,
+            "unrealized_pnl": unrealized if complete else None,
+            "realized_pnl_after_fees": portfolio["realized_pnl_after_fees"],
+            "total_pnl_after_fees": portfolio["realized_pnl_after_fees"] + unrealized if complete else None,
+            "live_orders_enabled": False,
+        }
 
     def execute(self, payload: dict[str, Any]) -> dict[str, Any]:
         request_id = payload.get("request_id")
