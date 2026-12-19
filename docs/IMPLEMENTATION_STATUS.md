@@ -88,7 +88,7 @@ A feature is not TESTED until a repeatable test command passes against the commi
 - Added paper portfolio and order API routes; no broker or live order route exists.
 - Added a dashboard paper account panel, virtual cash, open long positions, realized P&L after fees, simulated order form and trade history.
 - SELL orders are restricted to reducing existing long positions; short selling is disabled.
-- P&L shown is realized only; there is no live mark-to-market or unrealized P&L.
+- Portfolio snapshot shows realized P&L only. A separate valuation endpoint now calculates estimated unrealized/total P&L from explicit user-supplied marks; it does not persist marks and never labels them live verified.
 - Automated CI passed on commit 6de80e03 across Python 3.11, 3.12 and 3.13.
 
 
@@ -99,3 +99,14 @@ A feature is not TESTED until a repeatable test command passes against the commi
 - Dashboard exposes kill-switch status actions and a trade-journal CSV export link.
 - No live broker, real orders, market feed, authentication or remote deployment was added.
 - CI verification for this milestone is pending.
+
+
+## User-supplied portfolio valuation milestone (feature/portfolio-analytics)
+
+- Added non-persistent mark-to-market calculations for open long positions using explicit user-supplied prices.
+- Calculates position market value, unrealized P&L, and total P&L after fees only when every open position has a supplied mark.
+- Partial price input returns missing symbols and withholds total equity/P&L rather than implying a complete valuation.
+- Unknown symbols, non-positive values, booleans, NaN and infinity are rejected.
+- API route: POST /api/v1/paper/valuation; dashboard includes a simple JSON price-entry panel.
+- All marks are tagged USER_SUPPLIED_UNVERIFIED_MARKS and live_verified=false. No market data is fetched and valuation does not mutate the ledger.
+- Automated CI is pending for this branch.
