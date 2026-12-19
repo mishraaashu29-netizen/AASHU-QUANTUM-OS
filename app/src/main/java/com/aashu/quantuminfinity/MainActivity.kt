@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,10 +43,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Navy = Color(0xFF071426)
-private val Panel = Color(0xFF10243D)
-private val Cyan = Color(0xFF59D6E8)
-private val Muted = Color(0xFF9DB0C7)
+private val Navy = Color(0xFFFFFFFF)
+private val Panel = Color(0xFFF5F8FC)
+private val Cyan = Color(0xFF1769D2)
+private val Muted = Color(0xFF64748B)
+private val Ink = Color(0xFF172033)
+private val ProfessionalColors = lightColorScheme(
+    primary = Color(0xFF1769D2),
+    onPrimary = Color.White,
+    secondary = Color(0xFF0F8B8D),
+    onSecondary = Color.White,
+    background = Color.White,
+    surface = Color.White,
+    onBackground = Ink,
+    onSurface = Ink
+)
 
 internal data class PaperPosition(val symbol: String, val quantity: Double, val averageCost: Double)
 
@@ -87,14 +99,14 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var chartData by remember { mutableStateOf<SmcChartData?>(null) }
     var busy by remember { mutableStateOf(false) }
 
-    MaterialTheme {
+    MaterialTheme(colorScheme = ProfessionalColors) {
         Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("AASHU QUANTUM", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("सरल Trading Research", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("AASHU QUANTUM INFINITY", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("PROFESSIONAL MARKET INTELLIGENCE", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("HOME" to "होम", "RESEARCH" to "जाँच", "PORTFOLIO" to "खाता", "SETUP" to "सेटअप").forEach { (key, label) ->
                         if (tab == key) {
@@ -137,16 +149,16 @@ private fun QuantumApp(openResearch: Boolean = false) {
                             shape = RoundedCornerShape(28.dp)
                         ) {
                             Text(
-                                if (engineEnabled) "●  SYSTEM ON" else "⏻  SYSTEM OFF",
+                                if (engineEnabled) "●  सिस्टम चालू" else "⏻  सिस्टम बंद",
                                 fontSize = 28.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         }
                         InfoCard(
                             "सिस्टम स्थिति",
-                            if (engineEnabled) "ON · डेटा की प्रतीक्षा" else "OFF · बंद",
+                            if (engineEnabled) "चालू · डेटा की प्रतीक्षा" else "बंद",
                             if (engineEnabled) "सिस्टम ON है, लेकिन verified live market feed अभी जुड़ी नहीं है। इसलिए कोई live signal या automatic paper order नहीं बनाया जा रहा।"
-                            else "बड़ा ON बटन दबाकर रिसर्च मोड चालू करें। OFF दबाकर बंद करें।"
+                            else "नीचे दिए गए बड़े कंट्रोल से सिस्टम चालू या बंद करें।"
                         )
                         InfoCard("मार्केट डेटा", apiStatus, "Live feed अभी उपलब्ध/कनेक्ट नहीं है। कोई नकली live price नहीं दिखाई जाएगी।")
                         Button(
@@ -299,7 +311,7 @@ private fun PnlSummaryCard(report: String) {
     val closed = amount("बंद ट्रेड का P&L")
     val green = Color(0xFF35D07F)
     val red = Color(0xFFFF6577)
-    val color = when { total == null -> Color.White; total > 0.0 -> green; total < 0.0 -> red; else -> Color.White }
+    val color = when { total == null -> Ink; total > 0.0 -> green; total < 0.0 -> red; else -> Ink }
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("कुल मुनाफ़ा / नुकसान", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -315,7 +327,7 @@ private fun PnlSummaryCard(report: String) {
 
 @Composable
 private fun PnlValue(label: String, value: Double?, modifier: Modifier, green: Color, red: Color) {
-    val color = when { value == null -> Muted; value > 0.0 -> green; value < 0.0 -> red; else -> Color.White }
+    val color = when { value == null -> Muted; value > 0.0 -> green; value < 0.0 -> red; else -> Ink }
     Column(modifier = modifier) {
         Text(label, color = Muted, fontSize = 11.sp)
         Text(value?.let { (if (it > 0) "+" else "") + "₹" + "%.2f".format(it) } ?: "—", color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)
