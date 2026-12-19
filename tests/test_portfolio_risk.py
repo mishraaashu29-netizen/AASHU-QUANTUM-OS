@@ -33,7 +33,10 @@ def test_daily_loss_limit_blocks_order():
 
 
 def test_drawdown_limit_blocks_order():
-    assert evaluate_portfolio_order(order(), account(equity=8990, peak_equity=10000))["reason"] == "MAX_DRAWDOWN_LIMIT_REACHED"
+    result = evaluate_portfolio_order(
+        order(), account(equity=8990, day_start_equity=8990, peak_equity=10000)
+    )
+    assert result["reason"] == "MAX_DRAWDOWN_LIMIT_REACHED"
 
 
 def test_gross_exposure_limit_blocks_order():
