@@ -77,3 +77,29 @@ def test_walk_forward_requires_out_of_sample_data():
 def test_ema_crossover_rejects_invalid_periods():
     with pytest.raises(ValueError):
         ema_crossover_signal(bars(), fast_period=50, slow_period=20)
+
+
+def test_walk_forward_reports_fee_aware_buy_hold_benchmark():
+    data = bars(90)
+    result = run_walk_forward(
+        data, lambda history: 0, train_size=60, test_size=10,
+        initial_cash=100_000, fee_rate=0.001, slippage_rate=0.001,
+    )
+    fold = result["folds"][0]
+    first_open = data[60]["open"]
+    last_close = data[69]["close"]
+    fill = first_open * 1.001
+    quantity = 100_000 / (fill * 1.001)
+    expected_equity = 100_000 - quantity * fill * 1.001 + quantity * last_close
+    expected_return = (expected_equity - 100_000) / 100_000 * 100
+    assert fold["buy_hold_return_pct"] == pytest.approx(expected_return)
+    assert fold["excess_return_vs_buy_hold_pct"] == pytest.approx(
+        fold["return_pct"] - expected_return
+    )
+    assert result["average_buy_hold_return_pct"] == pytest.approx(
+        sum(item["buy_hold_return_pct"] for item in result["folds"]) / 3
+    )
+    assert result["average_excess_return_vs_buy_hold_pct"] == pytest.approx(
+        sum(item["excess_return_vs_buy_hold_pct"] for item in result["folds"]) / 3
+    )
+    assert 0 <= result["positive_excess_fold_count"] <= result["fold_count"]
