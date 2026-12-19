@@ -64,7 +64,7 @@ def test_short_selling_and_overselling_are_rejected(tmp_path):
     assert result["reason"] == "INSUFFICIENT_LONG_POSITION"
 
 
-def test_buy_insufficient_cash_is_rejected_without_mutation(tmp_path):
+def test_buy_over_max_notional_is_rejected_without_mutation(tmp_path):
     app = create_app(tmp_path / "paper.sqlite3")
     status, result = call(app, "POST", "/api/v1/paper/orders",
                           order("too-large", quantity=101, price=1000, stop=990))
@@ -78,3 +78,11 @@ def test_ledger_survives_app_restart(tmp_path):
     call(create_app(path), "POST", "/api/v1/paper/orders", order("persist-1"))
     restarted = create_app(path)
     assert call(restarted)[1]["positions"]["TEST"]["quantity"] == 2
+
+def test_malformed_symbol_and_side_are_rejected_not_server_errors(tmp_path):
+    app = create_app(tmp_path / "paper.sqlite3")
+    payload = order("bad-types")
+    payload["symbol"] = ["NIFTY"]
+    status, result = call(app, "POST", "/api/v1/paper/orders", payload)
+    assert status == "409 Conflict"
+    assert result["reason"] == "INVALID_SYMBOL"
