@@ -102,6 +102,17 @@ class AngelOneSmartAPI:
         self._connected_at = time.time()
         return self.status()
 
+    def stream_credentials(self) -> dict[str, str]:
+        """Return in-memory credentials only to the local streaming worker."""
+        if not self.connected or not self._session:
+            raise AngelOneError("Connect Angel One first")
+        return {
+            "api_key": self._session["api_key"],
+            "client_code": self._session["client_code"],
+            "jwt": self._session["jwt"],
+            "feed_token": self._session["feed_token"],
+        }
+
     def disconnect(self) -> dict[str, Any]:
         self._session = None
         self._connected_at = None
