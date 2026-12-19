@@ -24,6 +24,8 @@ rejected. Stop it with Ctrl+C.
 | GET | `/api/v1/health` | Service and paper-only status |
 | GET | `/api/v1/markets` | Planned market categories and provider availability |
 | POST | `/api/v1/research` | Validate supplied OHLCV candles and return research council report |
+| GET | `/api/v1/paper/portfolio` | Read virtual cash, positions, fees, realized P&L and latest trades |
+| POST | `/api/v1/paper/orders` | Run risk checks and record a simulated paper order |
 
 ### Research request
 
@@ -56,7 +58,12 @@ integration exists.
 
 ## Safety and limits
 
-- No order placement, paper execution, account mutation or broker route exists.
+- Paper orders are simulated locally only; no live order or broker route exists.
+- SQLite ledger defaults to `.aashu_quantum/paper_ledger.sqlite3`; set `AASHU_QUANTUM_DB` to choose another local path.
+- Starting virtual cash defaults to ₹100,000. It is not real money and is not a deposit.
+- Each order requires a unique `request_id`; duplicate IDs are rejected. SELL orders can only reduce an existing long position; shorting is disabled.
+- BUY/SELL requests pass the existing per-trade and portfolio risk checks. The ledger uses user-entered reference-price fills and simulated fees.
+- Displayed P&L is realized P&L after fees only. There is no live mark-to-market or unrealized P&L; equity and exposure are tracked at cost.
 - No live market data is fetched; the client supplies the candles.
 - JSON request body is limited to 1,000,000 bytes.
 - API errors do not expose stack traces.
@@ -68,9 +75,7 @@ integration exists.
 
 ## Next integration
 
-The web dashboard can call these versioned routes from the same device. A later
-milestone may add a persistent paper ledger and authenticated deployment after
-their designs and tests are reviewed.
+The web dashboard can call these versioned routes from the same device. The local dashboard includes a virtual portfolio, paper-order form and trade journal. Authentication and public deployment are not provided.
 
 
 ## Web dashboard
