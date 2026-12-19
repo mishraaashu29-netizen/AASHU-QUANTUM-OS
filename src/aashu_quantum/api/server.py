@@ -107,10 +107,12 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
             if path == "/api/v1/providers/angelone/connect":
                 return _response(start_response, "200 OK", SESSION.connect(payload))
             if path == "/api/v1/providers/angelone/disconnect":
+                ANGELONE_STREAM.stop()
                 return _response(start_response, "200 OK", SESSION.disconnect())
             if path == "/api/v1/providers/angelone/quote":
                 return _response(start_response, "200 OK", SESSION.quote(payload))
             if path == "/api/v1/providers/angelone/stream/start":
+                SESSION.stream_credentials()
                 return _response(start_response, "200 OK", ANGELONE_STREAM.start(payload.get("subscriptions")))
             if path == "/api/v1/providers/angelone/stream/stop":
                 return _response(start_response, "200 OK", ANGELONE_STREAM.stop())
