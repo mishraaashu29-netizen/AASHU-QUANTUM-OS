@@ -35,6 +35,9 @@ These details are recorded as **reported local state**, not as verified GitHub i
 | Backtest unit tests | IMPLEMENTED | `tests/test_backtest.py`; CI pending |
 | Deterministic multi-agent research council | IMPLEMENTED | `src/aashu_quantum/agents/council.py`; five advisory agents, CI pending |
 | Agent council unit tests | IMPLEMENTED | `tests/test_agent_council.py`; CI pending |
+| Portfolio risk controls | IMPLEMENTED | `src/aashu_quantum/risk/portfolio.py`; daily loss, drawdown, exposure and kill switch; CI pending |
+| In-memory paper execution | IMPLEMENTED | `src/aashu_quantum/quant/paper_execution.py`; no broker connectivity or live orders; CI pending |
+| Portfolio risk tests | IMPLEMENTED | `tests/test_portfolio_risk.py`; CI pending |
 | Market research unit tests | IMPLEMENTED | `tests/test_market_research.py`; CI pending |
 
 ## Next milestones
