@@ -312,6 +312,49 @@ internal object QuantumApi {
     }
 
 
+    fun angelOneStreamStart(exchange: String, token: String): String {
+        val cleanExchange = exchange.trim().uppercase()
+        val cleanToken = token.trim()
+        if (cleanExchange !in setOf("NSE", "NFO", "BSE", "BFO", "MCX")) {
+            return "Exchange NSE, NFO, BSE, BFO या MCX होना चाहिए।"
+        }
+        if (cleanToken.isEmpty() || cleanToken.length > 20 || !cleanToken.all { it.isDigit() }) {
+            return "Instrument token केवल numeric होना चाहिए।"
+        }
+        return post(
+            "/api/v1/providers/angelone/stream/start",
+            JSONObject().put("subscriptions", JSONObject().put(cleanExchange,
+                org.json.JSONArray().put(cleanToken)))
+        ) { json ->
+            "Stream: ${json.optString("state", "UNKNOWN")}\nLive verified: ${json.optBoolean("live_verified", false)}\nOrders: disabled"
+        }
+    }
+
+    fun angelOneStreamLatest(): String = get("/api/v1/providers/angelone/stream/latest") { json ->
+        val ticks = json.optJSONArray("ticks")
+        if (!json.optBoolean("live_verified", false) || json.optBoolean("stale", true) ||
+            ticks == null || ticks.length() == 0) {
+            "LIVE DATA नहीं मिला · Feed अभी verify नहीं है या data stale है।\nकोई price नहीं दिखाई गई।"
+        } else {
+            (0 until ticks.length()).mapNotNull { index ->
+                val tick = ticks.optJSONObject(index) ?: return@mapNotNull null
+                val price = tick.optDouble("ltp", Double.NaN)
+                val token = tick.optString("token")
+                val exchange = tick.optString("exchange")
+                if (!price.isFinite() || price <= 0.0 || token.isBlank() || exchange.isBlank()) null
+                else "$exchange · Token $token · LTP ₹%.2f".format(price)
+            }.joinToString("\\n").ifBlank { "Valid LTP tick उपलब्ध नहीं है।" } +
+                "\\nVerified binary tick · Freshness checked · Orders disabled"
+        }
+    }
+
+    fun angelOneStreamStop(): String = post(
+        "/api/v1/providers/angelone/stream/stop", JSONObject()
+    ) { json ->
+        if (json.optString("state") == "STOPPED") "STREAM STOPPED · कोई broker order नहीं भेजा गया।"
+        else "Stream stop response verify नहीं हुआ।"
+    }
+
     fun angelOneStatus(): String = get("/api/v1/providers/angelone/status") { json ->
         if (json.optBoolean("connected", false)) "CONNECTED · Angel One read-only"
         else "NOT CONNECTED · Angel One"
