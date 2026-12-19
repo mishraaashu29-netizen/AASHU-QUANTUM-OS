@@ -24,7 +24,7 @@ These details are recorded as reported local state, not as verified GitHub imple
 | Project overview documentation | IMPLEMENTED | README.md |
 | Architecture documentation | IMPLEMENTED | docs/ARCHITECTURE.md |
 | Python package foundation | IMPLEMENTED | src/aashu_quantum/; CI pending |
-| Automated test suite | IMPLEMENTED | tests/; latest full CI result pending |
+| Automated test suite | VERIFIED | GitHub Actions Python 3.11/3.12/3.13 passed on persistent-ledger commit 6de80e03 |
 | CI pipeline | IMPLEMENTED | .github/workflows/ci.yml |
 | Live trading | DISABLED | Explicit product safety boundary |
 | Causal indicators (EMA, RSI, ATR) | IMPLEMENTED | src/aashu_quantum/features/indicators.py; CI pending |
@@ -89,4 +89,13 @@ A feature is not TESTED until a repeatable test command passes against the commi
 - Added a dashboard paper account panel, virtual cash, open long positions, realized P&L after fees, simulated order form and trade history.
 - SELL orders are restricted to reducing existing long positions; short selling is disabled.
 - P&L shown is realized only; there is no live mark-to-market or unrealized P&L.
-- Automated CI is pending for this branch. Do not call this milestone verified until the complete test matrix passes.
+- Automated CI passed on commit 6de80e03 across Python 3.11, 3.12 and 3.13.
+
+
+## Paper controls and export milestone (feature/paper-controls-export)
+
+- Added a persistent paper kill-switch API to pause and resume all new simulated orders.
+- Added CSV export for up to 10,000 newest paper trades with explicit PAPER_ONLY mode.
+- Dashboard exposes kill-switch status actions and a trade-journal CSV export link.
+- No live broker, real orders, market feed, authentication or remote deployment was added.
+- CI verification for this milestone is pending.
