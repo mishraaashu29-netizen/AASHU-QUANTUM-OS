@@ -79,3 +79,14 @@ A feature is not TESTED until a repeatable test command passes against the commi
 - Added tests for dashboard home/assets and traversal-resistant route allowlisting.
 - The UI remains a local development interface; no authentication or public deployment is provided.
 - CI for this combined API + dashboard milestone is pending.
+
+
+## Persistent paper portfolio ledger
+
+- Added a SQLite-backed, local paper-only portfolio with virtual cash, long positions, average-cost basis, fees and realized P&L.
+- Added portfolio, trade-journal and risk-checked simulated-order API routes; dashboard now displays portfolio and journal and can submit simulated orders.
+- BUY/SELL use caller-supplied reference prices only. Short selling, broker connections and live order placement are not implemented.
+- Added unique idempotency keys and SQLite write transactions to prevent duplicate execution and keep ledger writes atomic.
+- Unrealized P&L is not estimated without a verified mark-price feed; equity is explicitly cost-basis equity.
+- Daily baseline rollover, verified market marks, authentication and mobile app integration remain pending.
+- Added paper-ledger API tests; GitHub Actions validation is pending for this branch.

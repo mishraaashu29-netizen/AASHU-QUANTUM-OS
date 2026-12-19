@@ -31,9 +31,9 @@ def evaluate_paper_order(
 
     if limits.kill_switch:
         return reject("KILL_SWITCH_ACTIVE")
-    if not request.symbol or request.symbol.strip() != request.symbol:
+    if not isinstance(request.symbol, str) or not request.symbol or request.symbol.strip() != request.symbol:
         return reject("INVALID_SYMBOL")
-    if request.side not in {"BUY", "SELL"}:
+    if not isinstance(request.side, str) or request.side not in {"BUY", "SELL"}:
         return reject("INVALID_SIDE")
     numbers = (request.quantity, request.reference_price, request.stop_price,
                limits.max_risk_fraction, limits.max_order_notional)

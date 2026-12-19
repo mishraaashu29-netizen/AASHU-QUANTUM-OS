@@ -40,7 +40,27 @@
       </aside>
     </section>
     <section class="panel results-panel">
-      <div class="panel-heading"><div><p class="eyebrow">03 / RESEARCH OUTPUT</p><h2>Analysis report</h2></div><span class="tag" id="report-tag">WAITING</span></div>
+      <div class="panel-heading"><div><p class="eyebrow">03 / PAPER PORTFOLIO</p><h2>Virtual portfolio</h2></div><span class="tag">SIMULATED ONLY</span></div>
+      <div class="stats paper-stats">
+        <article class="stat"><span>Virtual cash</span><strong id="paper-cash">—</strong><small>₹ · simulated</small></article>
+        <article class="stat"><span>Equity at cost</span><strong id="paper-equity">—</strong><small>No live mark-to-market</small></article>
+        <article class="stat"><span>Realized P&amp;L</span><strong id="paper-realized">—</strong><small id="paper-pnl-note">Fees included</small></article>
+      </div>
+      <p class="muted">Order fill आपके दिए हुए reference price पर simulated होगा; यह live price नहीं है। केवल long BUY/SELL, short selling बंद है।</p>
+      <form id="paper-order-form" class="paper-order-form">
+        <label>Symbol<input id="paper-symbol" value="NIFTY" maxlength="30" required></label>
+        <label>Side<select id="paper-side"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></label>
+        <label>Quantity<input id="paper-quantity" type="number" min="0.000001" step="any" value="1" required></label>
+        <label>Reference price (₹)<input id="paper-price" type="number" min="0.01" step="any" value="100" required></label>
+        <label>Stop price (₹)<input id="paper-stop" type="number" min="0.01" step="any" value="99" required></label>
+        <button id="paper-submit" class="primary" type="submit">Simulate paper order →</button>
+      </form>
+      <p id="paper-status" class="action-status" role="status">Paper ledger तैयार हो रहा है…</p>
+      <h3>Open positions</h3><div id="paper-positions" class="market-list">Loading…</div>
+      <h3>Trade journal</h3><div id="paper-trades" class="trade-list">अभी कोई simulated trade नहीं।</div>
+    </section>
+    <section class="panel results-panel">
+      <div class="panel-heading"><div><p class="eyebrow">04 / RESEARCH OUTPUT</p><h2>Analysis report</h2></div><span class="tag" id="report-tag">WAITING</span></div>
       <div id="report-empty" class="empty"><span>◌</span><b>अभी report उपलब्ध नहीं है</b><small>CSV upload करके research शुरू करें।</small></div>
       <pre id="report-output" class="report-output" hidden></pre>
     </section>

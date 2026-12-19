@@ -106,4 +106,71 @@ analyzeButton.addEventListener("click", async () => {
   }
 });
 
+
+const money = (value) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value);
+async function loadPaperPortfolio() {
+  try {
+    const [portfolio, journal] = await Promise.all([
+      api("/api/v1/paper/portfolio"), api("/api/v1/paper/trades")
+    ]);
+    byId("paper-cash").textContent = money(portfolio.cash);
+    byId("paper-equity").textContent = money(portfolio.equity_at_cost);
+    byId("paper-realized").textContent = money(portfolio.realized_pnl);
+    byId("paper-pnl-note").textContent = "Unrealized P&L unavailable without verified market marks";
+    const positions = byId("paper-positions");
+    positions.replaceChildren();
+    const entries = Object.entries(portfolio.positions || {});
+    if (!entries.length) positions.textContent = "No open positions";
+    for (const [symbol, position] of entries) {
+      const chip = document.createElement("span");
+      chip.className = "market-chip";
+      chip.textContent = `${symbol} · Qty ${position.quantity} · Avg ${money(position.average_cost)}`;
+      positions.append(chip);
+    }
+    const trades = byId("paper-trades");
+    trades.replaceChildren();
+    if (!journal.trades.length) trades.textContent = "अभी कोई simulated trade नहीं।";
+    for (const trade of journal.trades) {
+      const item = document.createElement("div");
+      item.className = "trade-row";
+      const main = document.createElement("b");
+      main.textContent = `${trade.side} ${trade.symbol} · ${trade.quantity} @ ${money(trade.fill_price)}`;
+      const detail = document.createElement("small");
+      detail.textContent = `Fee ${money(trade.fee)} · Realized P&L ${money(trade.realized_pnl)} · ${trade.created_at}`;
+      item.append(main, detail);
+      trades.append(item);
+    }
+  } catch (error) {
+    byId("paper-status").textContent = `Portfolio load failed: ${error.message}`;
+  }
+}
+
+byId("paper-order-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = byId("paper-submit");
+  submit.disabled = true;
+  byId("paper-status").textContent = "Paper order risk checks चल रहे हैं…";
+  const payload = {
+    idempotency_key: crypto.randomUUID(),
+    symbol: byId("paper-symbol").value.trim().toUpperCase(),
+    side: byId("paper-side").value,
+    quantity: Number(byId("paper-quantity").value),
+    reference_price: Number(byId("paper-price").value),
+    stop_price: Number(byId("paper-stop").value)
+  };
+  try {
+    const result = await api("/api/v1/paper/orders", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    byId("paper-status").textContent = `Simulated ${result.side} saved. Fill is reference-price only; no live order was sent.`;
+    await loadPaperPortfolio();
+  } catch (error) {
+    byId("paper-status").textContent = `Order rejected: ${error.message}`;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 loadOverview();
+loadPaperPortfolio();
