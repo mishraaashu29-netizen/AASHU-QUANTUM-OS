@@ -71,6 +71,9 @@ private fun QuantumApp() {
     var sizingQuantityStep by remember { mutableStateOf("1") }
     var sizingSide by remember { mutableStateOf("BUY") }
     var sizingResult by remember { mutableStateOf("Entry और stop price डालकर paper quantity calculate करें।") }
+    var portfolioRiskEquity by remember { mutableStateOf("100000") }
+    var portfolioPositionsJson by remember { mutableStateOf("""[{"symbol":"NIFTY","quantity":1,"mark_price":22000,"stop_price":21800}]""") }
+    var portfolioRiskResult by remember { mutableStateOf("Open positions का JSON डालकर portfolio risk जाँचें।") }
     var busy by remember { mutableStateOf(false) }
 
     MaterialTheme {
@@ -192,6 +195,39 @@ private fun QuantumApp() {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Calculate Safe Paper Quantity") }
                 InfoCard("POSITION SIZING RESULT", "Risk and notional caps", sizingResult)
+
+
+                Text("PORTFOLIO RISK INTELLIGENCE · PAPER ONLY", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = portfolioRiskEquity,
+                    onValueChange = { portfolioRiskEquity = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Portfolio equity (₹)") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = portfolioPositionsJson,
+                    onValueChange = { portfolioPositionsJson = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 5,
+                    maxLines = 9,
+                    label = { Text("Open positions JSON") },
+                    placeholder = { Text("""[{"symbol":"NIFTY","quantity":1,"mark_price":22000,"stop_price":21800}]""") }
+                )
+                Button(
+                    enabled = !busy && portfolioPositionsJson.isNotBlank(),
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            portfolioRiskResult = withContext(Dispatchers.IO) {
+                                QuantumApi.assessPortfolio(portfolioRiskEquity, portfolioPositionsJson)
+                            }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Assess Portfolio Risk") }
+                InfoCard("PORTFOLIO RISK RESULT", "Exposure · concentration · stop risk", portfolioRiskResult)
 
                 InfoCard("RESEARCH MODULES", "Indicators · SMC · Agent Council",
                     "Uploaded OHLC data पर deterministic research report। Data live-verified नहीं माना जाएगा।")

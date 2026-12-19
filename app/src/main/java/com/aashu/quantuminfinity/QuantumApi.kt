@@ -159,6 +159,32 @@ internal object QuantumApi {
         }
     }
 
+
+    fun assessPortfolio(equity: String, positionsJson: String): String {
+        return try {
+            val equityValue = equity.toDoubleOrNull()
+                ?: return "Equity सही numeric value होनी चाहिए।"
+            if (positionsJson.toByteArray(Charsets.UTF_8).size > 100_000) {
+                return "Positions JSON 100 KB limit से बड़ा है।"
+            }
+            val positions = org.json.JSONArray(positionsJson)
+            if (positions.length() == 0) return "कम-से-कम एक position जोड़ें।"
+            val payload = JSONObject()
+                .put("equity", equityValue)
+                .put("positions", positions)
+            post("/api/v1/risk/portfolio-assessment", payload) { json ->
+                val status = json.optString("status", "UNKNOWN")
+                val gross = json.opt("gross_exposure")?.toString() ?: "N/A"
+                val grossFraction = json.opt("gross_exposure_fraction")?.toString() ?: "N/A"
+                val stopRisk = json.opt("total_estimated_stop_risk")?.toString() ?: "WITHHELD"
+                val concentration = "See per-position equity_fraction in API response"
+                "PORTFOLIO RISK · $status\\nGross exposure: ₹$gross\\nGross / equity: $grossFraction\\nMax position concentration: $concentration\\nAggregate stop-distance risk: $stopRisk\\nData: user supplied · unverified\\nकोई order create नहीं हुआ।"
+            }
+        } catch (e: Exception) {
+            "Portfolio assessment failed: ${e.message ?: "invalid JSON"}"
+        }
+    }
+
     private fun post(path: String, payload: JSONObject, render: (JSONObject) -> String): String {
         var connection: HttpURLConnection? = null
         return try {

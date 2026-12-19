@@ -11,7 +11,7 @@ Last reviewed: 2026-12-19
 | Persistent paper ledger | IMPLEMENTED | SQLite paper-only ledger, trade journal, kill switch and CSV export |
 | Portfolio valuation | TESTED | User-supplied unverified marks; partial marks withhold total equity/P&L |
 | Risk-budget position sizing | IMPLEMENTED | Paper-only calculator, API and Android input panel |
-| Multi-timeframe alignment | IMPLEMENTED | New API compares separately supplied 1m/5m/15m/1h/4h/1d candle sets; latest CI pending |\n| Portfolio risk assessment | IMPLEMENTED | New API calculates gross exposure, position concentration and aggregate stop-distance risk from supplied marks; latest CI pending |
+| Multi-timeframe alignment | IMPLEMENTED | New API compares separately supplied 1m/5m/15m/1h/4h/1d candle sets; Python CI passed run 50475421215 |\n| Portfolio risk assessment | IMPLEMENTED | New API calculates gross exposure, position concentration and aggregate stop-distance risk from supplied marks; latest CI pending |
 | Android app shell | IMPLEMENTED | Kotlin + Jetpack Compose source under app/ |
 | Android build pipeline | IMPLEMENTED | GitHub Actions runs unit tests and assembles a debug APK |
 | Live trading | DISABLED | No broker integration or real-money order endpoint |
@@ -61,7 +61,16 @@ Branch: `feature/portfolio-risk-intelligence`
 - Missing stop prices produce an INCOMPLETE result and withhold the aggregate stop-risk total.
 - Inputs are unverified and not synchronized to market data. The assessment does not modify the ledger or create orders.
 - Fees, spread, slippage, gaps, short positions and stop execution uncertainty are not modeled.
-\n## Known limitations
+\n## Android portfolio risk panel
+
+Branch: `feature/android-portfolio-risk-panel`
+
+- Adds a Hindi-first Android panel for equity and a JSON array of open long positions.
+- Calls `POST /api/v1/risk/portfolio-assessment` and displays gross exposure and aggregate estimated stop-distance risk.
+- Missing stop prices are reported as incomplete by the backend; the aggregate stop-risk total is withheld.
+- Inputs remain user-supplied and unverified; the panel does not create or modify orders.
+
+## Known limitations
 
 - No live market-data provider is connected.
 - Research agents are deterministic heuristics, not a validated profitable strategy or connected LLM.
@@ -69,7 +78,7 @@ Branch: `feature/portfolio-risk-intelligence`
 - Android does not start Termux or the Python API; the API must be started separately.
 - No authentication or remote deployment is provided.
 - No live trading or real-money order execution is available.
-- Multi-timeframe alignment is an API capability only; the Android UI does not yet submit multiple independent timeframe datasets.\n- Portfolio risk assessment is an API capability only; the Android UI does not yet submit portfolio marks and stops.
+- Multi-timeframe alignment is an API capability only; the Android UI does not yet submit multiple independent timeframe datasets.\n- Android portfolio risk panel source is added on a feature branch; Android CI and device behavior must pass before it is considered tested.
 
 ## Release rule
 
