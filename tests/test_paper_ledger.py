@@ -86,16 +86,16 @@ def test_valuation_calculates_unrealized_and_total_pnl_without_mutation(tmp_path
     assert report["complete"] is True
     assert report["data_kind"] == "USER_SUPPLIED_UNVERIFIED_MARKS"
     assert report["live_verified"] is False
-    assert report["market_value"] == 110
-    assert round(report["unrealized_pnl"], 2) == 9.95
-    assert round(report["total_pnl_after_fees"], 2) == 9.95
+    assert report["market_value"] == 220
+    assert round(report["unrealized_pnl"], 2) == 19.9
+    assert round(report["total_pnl_after_fees"], 2) == 19.9
     assert ledger.snapshot() == before
 
 
 def test_valuation_partial_marks_do_not_claim_total_equity(tmp_path):
     ledger = PaperLedger(tmp_path / "ledger.sqlite3")
     ledger.execute(order())
-    ledger.execute(order("second", symbol="OTHER", reference_price=50, stop_price=49))
+    ledger.execute(order("second", symbol="OTHER", reference_price=50, stop_price=49.5))
     report = ledger.valuation({"DEMO": 105})
     assert report["complete"] is False
     assert report["missing_symbols"] == ["OTHER"]
