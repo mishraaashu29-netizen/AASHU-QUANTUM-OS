@@ -311,6 +311,38 @@ internal object QuantumApi {
         }
     }
 
+
+    fun angelOneStatus(): String = get("/api/v1/providers/angelone/status") { json ->
+        if (json.optBoolean("connected", false)) "CONNECTED · Angel One read-only"
+        else "NOT CONNECTED · Angel One"
+    }
+
+    fun angelOneConnect(
+        apiKey: String, clientCode: String, pin: String, totp: String,
+        localIp: String, publicIp: String, macAddress: String
+    ): String = post(
+        "/api/v1/providers/angelone/connect",
+        JSONObject()
+            .put("api_key", apiKey)
+            .put("client_code", clientCode)
+            .put("pin", pin)
+            .put("totp", totp)
+            .put("client_local_ip", localIp)
+            .put("client_public_ip", publicIp)
+            .put("mac_address", macAddress)
+    ) { json ->
+        if (json.optBoolean("connected", false) && !json.optBoolean("live_orders_enabled", true)) {
+            "CONNECTED · Angel One read-only market data session"
+        } else "Connection response सत्यापित नहीं हुआ।"
+    }
+
+    fun angelOneDisconnect(): String = post(
+        "/api/v1/providers/angelone/disconnect", JSONObject()
+    ) { json ->
+        if (!json.optBoolean("connected", true)) "DISCONNECTED · Angel One session cleared"
+        else "Disconnect response सत्यापित नहीं हुआ।"
+    }
+
     private fun post(path: String, payload: JSONObject, render: (JSONObject) -> String): String {
         var connection: HttpURLConnection? = null
         return try {

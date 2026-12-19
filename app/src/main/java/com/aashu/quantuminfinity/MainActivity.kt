@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +87,14 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var tab by remember { mutableStateOf(if (openResearch) "RESEARCH" else "HOME") }
     var targetPackage by remember { mutableStateOf(context.getSharedPreferences(TradingAppWatchService.PREFS, android.content.Context.MODE_PRIVATE).getString(TradingAppWatchService.KEY_TARGET_PACKAGE, "") ?: "") }
     var setupStatus by remember { mutableStateOf("चुने हुए trading app का package name सेव करें।") }
+    var angelApiKey by remember { mutableStateOf("") }
+    var angelClientCode by remember { mutableStateOf("") }
+    var angelPin by remember { mutableStateOf("") }
+    var angelTotp by remember { mutableStateOf("") }
+    var angelLocalIp by remember { mutableStateOf("") }
+    var angelPublicIp by remember { mutableStateOf("") }
+    var angelMac by remember { mutableStateOf("") }
+    var angelStatus by remember { mutableStateOf("स्थिति जाँचने के लिए Refresh दबाएँ।") }
     var apiStatus by remember { mutableStateOf("अभी जाँच नहीं हुई") }
     var engineEnabled by remember { mutableStateOf(false) }
     var portfolio by remember { mutableStateOf("Portfolio देखने के लिए Refresh दबाएँ।") }
@@ -123,6 +132,30 @@ private fun QuantumApp(openResearch: Boolean = false) {
 
                 when (tab) {
                     "SETUP" -> {
+                        Text("Angel One Connection", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("SmartAPI credentials केवल request के समय भेजे जाते हैं; ऐप उन्हें save नहीं करता।", color = Muted, fontSize = 12.sp)
+                        OutlinedTextField(value = angelApiKey, onValueChange = { angelApiKey = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("SmartAPI API Key") })
+                        OutlinedTextField(value = angelClientCode, onValueChange = { angelClientCode = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Angel One Client Code") })
+                        OutlinedTextField(value = angelPin, onValueChange = { angelPin = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("Angel One PIN") })
+                        OutlinedTextField(value = angelTotp, onValueChange = { angelTotp = it.filter { ch -> ch.isDigit() }.take(6) }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("Authenticator TOTP (6 digits)") })
+                        OutlinedTextField(value = angelLocalIp, onValueChange = { angelLocalIp = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("API device local IP") })
+                        OutlinedTextField(value = angelPublicIp, onValueChange = { angelPublicIp = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("API device public IP") })
+                        OutlinedTextField(value = angelMac, onValueChange = { angelMac = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("API device MAC address") })
+                        Button(onClick = {
+                            busy = true
+                            scope.launch {
+                                angelStatus = withContext(Dispatchers.IO) { QuantumApi.angelOneConnect(angelApiKey.trim(), angelClientCode.trim(), angelPin, angelTotp, angelLocalIp.trim(), angelPublicIp.trim(), angelMac.trim()) }
+                                angelApiKey = ""; angelPin = ""; angelTotp = ""
+                                busy = false
+                            }
+                        }, enabled = !busy && angelApiKey.isNotBlank() && angelClientCode.isNotBlank() && angelPin.isNotBlank() && angelTotp.length == 6 && angelLocalIp.isNotBlank() && angelPublicIp.isNotBlank() && angelMac.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Connecting..." else "Connect Angel One") }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { busy = true; scope.launch { angelStatus = withContext(Dispatchers.IO) { QuantumApi.angelOneStatus() }; busy = false } }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Status") }
+                            OutlinedButton(onClick = { busy = true; scope.launch { angelStatus = withContext(Dispatchers.IO) { QuantumApi.angelOneDisconnect() }; busy = false } }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Disconnect") }
+                        }
+                        InfoCard("ANGEL ONE SMARTAPI", angelStatus, "पहले चरण में केवल read-only quotes. कोई broker order place नहीं होगा। Session Python API restart होने पर समाप्त हो जाएगा।")
+                        Text("सुरक्षा: PIN, TOTP और API key GitHub या किसी chat में साझा न करें।", color = Muted, fontSize = 11.sp)
+                        androidx.compose.material3.HorizontalDivider()
                         Text("Trading App Watch", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("जब चुना हुआ trading app खुलेगा, AASHU एक research reminder भेजेगा।", color = Muted, fontSize = 13.sp)
                         OutlinedTextField(
