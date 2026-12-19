@@ -26,8 +26,12 @@ These details are recorded as **reported local state**, not as verified GitHub i
 | Baseline and migration gap | IMPLEMENTED | This document |
 | Python package foundation (data validation, risk gate) | IMPLEMENTED | `src/aashu_quantum/` and unit tests added; CI result pending |
 | Automated test suite | IMPLEMENTED | `tests/test_quality.py` and `tests/test_risk_gate.py`; execution not yet verified |
-| CI pipeline | IMPLEMENTED | `.github/workflows/ci.yml`; no Actions run visible yet |
+| CI pipeline | IMPLEMENTED | `.github/workflows/ci.yml`; execution result pending |
 | Live trading | DISABLED | Explicit product safety boundary |
+
+| Causal indicators (EMA, RSI, ATR) | IMPLEMENTED | `src/aashu_quantum/features/indicators.py`; CI pending |
+| SMC research primitives (BOS, CHOCH state, FVG) | IMPLEMENTED | `src/aashu_quantum/research/smc.py`; CI pending |
+| Market research unit tests | IMPLEMENTED | `tests/test_market_research.py`; CI pending |
 
 ## Next milestones
 
