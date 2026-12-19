@@ -194,6 +194,15 @@ private fun QuantumApp() {
                         ) { Text(label, fontSize = 11.sp) }
                     }
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(14400 to "4h", 86400 to "1d").forEach { (seconds, label) ->
+                        OutlinedButton(
+                            enabled = !busy && selectedIntervalSeconds != seconds,
+                            onClick = { selectedIntervalSeconds = seconds },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(label, fontSize = 11.sp) }
+                    }
+                }
                 OutlinedButton(
                     enabled = !busy && candleJson.isNotBlank(),
                     onClick = {
