@@ -55,6 +55,27 @@ These details are recorded as reported local state, not as verified GitHub imple
 4. Provider integration only after free-tier limits and data licensing are reviewed.
 5. Dashboard integration against tested API contracts.
 
+## Dashboard API milestone (feature/dashboard-api)
+
+- Added a dependency-free WSGI API using only the Python standard library.
+- Added GET health and market-catalog routes plus POST research route.
+- Research requests validate OHLCV data and call the existing research orchestrator.
+- Client-supplied data is explicitly unverified; live verification requests fail closed.
+- The API has no broker/order route, no database mutation, a 1 MB request limit, no-store responses, and loopback-only server binding.
+- Added API route, validation, data-provenance and safety tests in tests/test_dashboard_api.py.
+- Automated CI is pending; do not mark this milestone verified until GitHub Actions passes.
+
 ## Release rule
 
 A feature is not TESTED until a repeatable test command passes against the committed source. A feature is not VERIFIED until its end-to-end behavior and evidence are recorded. A green documentation commit is not a software release.
+
+
+## Web dashboard milestone (feature/dashboard-api)
+
+- Added a responsive mobile-friendly dashboard in `web/index.html`, CSS and JavaScript with no npm or frontend runtime dependency.
+- The API serves the dashboard at `/dashboard` and fixed allowlisted static assets under `/assets/`.
+- UI displays API health, planned market categories and the explicit no-live-feed state.
+- CSV upload sends validated candle payloads to the research endpoint and renders the report as plain text.
+- Added tests for dashboard home/assets and traversal-resistant route allowlisting.
+- The UI remains a local development interface; no authentication or public deployment is provided.
+- CI for this combined API + dashboard milestone is pending.

@@ -1,0 +1,116 @@
+import io
+import json
+
+from aashu_quantum.api.server import MAX_BODY_BYTES, create_app
+
+
+def call_app(method="GET", path="/api/v1/health", payload=None, content_type="application/json", length_override=None):
+    body = b"" if payload is None else json.dumps(payload).encode()
+    environ = {
+        "REQUEST_METHOD": method,
+        "PATH_INFO": path,
+        "CONTENT_TYPE": content_type,
+        "CONTENT_LENGTH": str(len(body)) if length_override is None else str(length_override),
+        "wsgi.input": io.BytesIO(body),
+    }
+    captured = {}
+    def start_response(status, headers):
+        captured["status"] = status
+        captured["headers"] = dict(headers)
+    result = b"".join(create_app()(environ, start_response))
+    return captured["status"], json.loads(result)
+
+
+def candles(n=60):
+    rows = []
+    for i in range(n):
+        close = 100 + i * 0.2
+        day = 1 + i // 24
+        hour = i % 24
+        rows.append({
+            "timestamp": f"2026-01-{day:02d}T{hour:02d}:00:00+00:00",
+            "open": close - 0.1, "high": close + 0.3,
+            "low": close - 0.3, "close": close, "volume": 10,
+        })
+    return rows
+
+
+def test_health_is_paper_only():
+    status, body = call_app()
+    assert status == "200 OK"
+    assert body["status"] == "ok"
+    assert body["live_orders_enabled"] is False
+
+
+def test_market_catalog_does_not_claim_live_feeds():
+    status, body = call_app(path="/api/v1/markets")
+    assert status == "200 OK"
+    assert body["live_data_available"] is False
+    assert body["providers"] == []
+
+
+def test_research_returns_council_report_without_order():
+    status, body = call_app("POST", "/api/v1/research", {"candles": candles()})
+    assert status == "200 OK"
+    assert body["ok"] is True
+    assert body["report"]["research"]["mode"] == "RESEARCH_ONLY"
+    assert body["report"]["data"]["live_verified"] is False
+    assert body["report"]["live_orders_enabled"] is False
+    assert body["report"]["paper_order_created"] is False
+
+
+def test_research_can_fail_closed_when_live_verification_is_required():
+    status, body = call_app("POST", "/api/v1/research", {
+        "candles": candles(), "require_live_verified": True,
+    })
+    assert status == "200 OK"
+    assert body["report"]["pipeline_status"] == "BLOCKED"
+    assert body["report"]["blocked_reason"] == "LIVE_VERIFICATION_REQUIRED"
+
+
+def test_invalid_candles_return_client_error():
+    status, body = call_app("POST", "/api/v1/research", {"candles": [{"close": 1}]})
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
+
+
+def test_non_json_request_is_rejected():
+    status, body = call_app("POST", "/api/v1/research", {"candles": candles()}, "text/plain")
+    assert status == "415 Unsupported Media Type"
+    assert body["error"] == "JSON_REQUIRED"
+
+
+def test_unknown_route_and_wrong_method_are_rejected():
+    assert call_app(path="/missing")[0] == "404 Not Found"
+    assert call_app("GET", "/api/v1/research")[0] == "405 Method Not Allowed"
+
+
+def test_oversized_content_length_is_rejected_before_reading():
+    status, body = call_app("POST", "/api/v1/research", {"candles": []},
+                            length_override=MAX_BODY_BYTES + 1)
+    assert status == "413 Payload Too Large"
+    assert body["error"] == "BODY_TOO_LARGE"
+
+
+
+def test_dashboard_home_and_assets_are_served():
+    def request(path):
+        captured = {}
+        def start_response(status, headers):
+            captured["status"] = status
+            captured["headers"] = dict(headers)
+        body = b"".join(create_app()({
+            "REQUEST_METHOD": "GET", "PATH_INFO": path,
+            "wsgi.input": io.BytesIO(), "CONTENT_LENGTH": "0",
+        }, start_response))
+        return captured, body
+
+    home, html = request("/dashboard")
+    css, stylesheet = request("/assets/dashboard.css")
+    js, script = request("/assets/dashboard.js")
+    assert home["status"] == "200 OK"
+    assert b"AASHU" in html
+    assert home["headers"]["Content-Security-Policy"].startswith("default-src 'self'")
+    assert css["status"] == "200 OK" and b".workspace" in stylesheet
+    assert js["status"] == "200 OK" and b"/api/v1/research" in script
+    assert request("/assets/../../pyproject.toml")[0]["status"] == "404 Not Found"
