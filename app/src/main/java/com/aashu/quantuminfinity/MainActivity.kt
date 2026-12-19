@@ -159,6 +159,20 @@ private fun QuantumApp(openResearch: Boolean = false) {
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = Color.White)
                         ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("PRICE CHART", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Chart data का इंतज़ार है", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Verified OHLC candles उपलब्ध होते ही यहाँ price chart खुलेगा। अभी कोई काल्पनिक candle या price नहीं दिखाई जा रही।", color = Muted, fontSize = 12.sp)
+                                OutlinedButton(onClick = { tab = "RESEARCH" }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
+                                    Text("Research में candle data जोड़ें")
+                                }
+                            }
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("AI MARKET ANALYSIS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text(if (engineEnabled) "Research mode ON" else "Research mode OFF", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
