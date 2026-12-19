@@ -39,9 +39,9 @@ def test_strategy_never_sees_current_or_future_test_bar():
         return 0
     result = run_walk_forward(data, strategy, train_size=60, test_size=10)
     assert result["fold_count"] == 3
-    assert seen[0] == data[60]["timestamp"]
-    assert seen[1] == data[61]["timestamp"]
-    assert seen[2] == data[62]["timestamp"]
+    assert seen[0] == data[59]["timestamp"]
+    assert seen[1] == data[60]["timestamp"]
+    assert seen[2] == data[61]["timestamp"]
 
 
 def test_walk_forward_supports_explicit_rolling_step():
