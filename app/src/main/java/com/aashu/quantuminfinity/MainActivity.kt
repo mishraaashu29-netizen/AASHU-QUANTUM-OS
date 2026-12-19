@@ -94,8 +94,12 @@ private fun QuantumApp() {
                             scope.launch {
                                 portfolio = withContext(Dispatchers.IO) { QuantumApi.portfolio() }
                                 val state = withContext(Dispatchers.IO) { QuantumApi.killSwitchEnabled() }
-                                killSwitchEnabled = state
-                                killSwitchStatus = if (state) "Kill switch अभी ON है।" else "Kill switch अभी OFF है।"
+                                if (state == "ON" || state == "OFF") {
+                                    killSwitchEnabled = state == "ON"
+                                    killSwitchStatus = if (state == "ON") "Kill switch अभी ON है।" else "Kill switch अभी OFF है।"
+                                } else {
+                                    killSwitchStatus = state
+                                }
                                 busy = false
                             }
                         },
