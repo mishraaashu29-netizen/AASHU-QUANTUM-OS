@@ -169,3 +169,23 @@ def test_walk_forward_reports_excess_return_consistency_metrics():
     assert result["positive_excess_fold_ratio"] == pytest.approx(
         result["positive_excess_fold_count"] / result["fold_count"]
     )
+
+ 
+def test_walk_forward_reports_excess_dispersion_and_underperformance_streak():
+    # Deterministic flat strategy gives a reproducible negative benchmark-relative
+    # excess on rising test windows, so the longest streak spans all folds.
+    result = run_walk_forward(
+        bars(100), lambda history: 0,
+        train_size=60, test_size=10,
+    )
+    excess = [fold["excess_return_vs_buy_hold_pct"] for fold in result["folds"]]
+    mean = sum(excess) / len(excess)
+    expected_stddev = (sum((value - mean) ** 2 for value in excess) / len(excess)) ** 0.5
+    assert result["excess_return_stddev_pct"] == pytest.approx(expected_stddev)
+    expected_streak = 0
+    current = 0
+    for value in excess:
+        current = current + 1 if value < 0 else 0
+        expected_streak = max(expected_streak, current)
+    assert result["longest_consecutive_underperforming_fold_count"] == expected_streak
+    assert result["longest_consecutive_underperforming_fold_count"] <= result["fold_count"]
