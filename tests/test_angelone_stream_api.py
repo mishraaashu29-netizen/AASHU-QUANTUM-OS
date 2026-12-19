@@ -35,6 +35,12 @@ class FakeStream:
         return {"ticks": [], "live_verified": False, "stale": True}
 
     def start(self, subscriptions):
+        if not isinstance(subscriptions, dict) or not subscriptions:
+            raise ValueError("subscriptions must be a non-empty object")
+        if any(not isinstance(tokens, list) or not tokens or any(
+            not isinstance(token, str) or not token.isdigit() for token in tokens
+        ) for tokens in subscriptions.values()):
+            raise ValueError("subscriptions must contain numeric token lists")
         self.started = subscriptions
         return {"state": "CONNECTING", "live_verified": False}
 
