@@ -25,6 +25,13 @@ data/
 logs/
 artifacts/
 
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.jks
+*.keystore
+
 # Editors and operating systems
 .idea/
 .vscode/
