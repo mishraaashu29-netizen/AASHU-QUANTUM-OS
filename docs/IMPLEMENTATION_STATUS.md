@@ -31,6 +31,8 @@ These details are recorded as **reported local state**, not as verified GitHub i
 
 | Causal indicators (EMA, RSI, ATR) | IMPLEMENTED | `src/aashu_quantum/features/indicators.py`; CI pending |
 | SMC research primitives (BOS, CHOCH state, FVG) | IMPLEMENTED | `src/aashu_quantum/research/smc.py`; CI pending |
+| Event-driven backtester | IMPLEMENTED | `src/aashu_quantum/quant/backtest.py`; next-bar-open execution, fees and slippage; CI pending |
+| Backtest unit tests | IMPLEMENTED | `tests/test_backtest.py`; CI pending |
 | Market research unit tests | IMPLEMENTED | `tests/test_market_research.py`; CI pending |
 
 ## Next milestones
