@@ -68,3 +68,17 @@ def test_unsupported_and_boolean_intervals_are_rejected():
         aggregate_candles(rows(), 120)
     with pytest.raises(ValueError, match="integer"):
         aggregate_candles(rows(), True)
+
+
+def test_mixed_volume_presence_is_rejected_instead_of_silently_dropped():
+    data = rows()
+    del data[3]["volume"]
+    with pytest.raises(ValueError, match="volume must be present"):
+        aggregate_candles(data, 300)
+
+
+def test_timezone_offsets_are_normalized_to_utc_bucket_boundaries():
+    data = rows(start="2026-12-19T14:45:00+05:30", count=10)
+    result = aggregate_candles(data, 300)
+    assert result["candles"][0]["timestamp"] == "2026-12-19T09:15:00Z"
+    assert result["output_count"] == 2
