@@ -121,6 +121,44 @@ internal object QuantumApi {
         }
     }
 
+
+    fun positionSize(
+        equity: String,
+        entryPrice: String,
+        stopPrice: String,
+        side: String,
+        riskPercent: String,
+        maxNotional: String,
+        quantityStep: String
+    ): String {
+        return try {
+            val equityValue = equity.toDoubleOrNull() ?: return "Equity सही numeric value होनी चाहिए।"
+            val entryValue = entryPrice.toDoubleOrNull() ?: return "Entry price सही numeric value होनी चाहिए।"
+            val stopValue = stopPrice.toDoubleOrNull() ?: return "Stop price सही numeric value होनी चाहिए।"
+            val riskValue = riskPercent.toDoubleOrNull() ?: return "Risk percent सही numeric value होनी चाहिए।"
+            val notionalValue = maxNotional.toDoubleOrNull() ?: return "Maximum notional सही numeric value होनी चाहिए।"
+            val stepValue = quantityStep.toDoubleOrNull() ?: return "Quantity step सही numeric value होनी चाहिए।"
+            if (riskValue <= 0.0 || riskValue > 2.0) return "Risk percent 0 से अधिक और अधिकतम 2% रखें।"
+            post("/api/v1/risk/position-size", JSONObject()
+                .put("equity", equityValue)
+                .put("entry_price", entryValue)
+                .put("stop_price", stopValue)
+                .put("side", side)
+                .put("risk_fraction", riskValue / 100.0)
+                .put("max_notional", notionalValue)
+                .put("quantity_step", stepValue)
+            ) { json ->
+                if (!json.optBoolean("approved", false)) {
+                    "Sizing रोक दिया गया: ${json.optString("reason", "invalid inputs")}"
+                } else {
+                    "PAPER-ONLY ESTIMATE\\nSide: ${json.optString("side")}\\nQuantity: ${json.opt("quantity")}\\nRisk budget: ₹${json.opt("risk_budget")}\\nEstimated stop-distance risk: ₹${json.opt("estimated_risk")}\\nNotional: ₹${json.opt("notional")}\\nRisk used: ${json.opt("risk_fraction_used")}\\nData: user-supplied · unverified\\nकोई order submit नहीं हुआ।"
+                }
+            }
+        } catch (e: Exception) {
+            "Position sizing failed: ${e.message ?: "invalid input"}"
+        }
+    }
+
     private fun post(path: String, payload: JSONObject, render: (JSONObject) -> String): String {
         var connection: HttpURLConnection? = null
         return try {

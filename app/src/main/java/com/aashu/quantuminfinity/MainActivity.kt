@@ -63,6 +63,14 @@ private fun QuantumApp() {
     var killSwitchEnabled by remember { mutableStateOf(false) }
     var killSwitchStatus by remember { mutableStateOf("Portfolio refresh करके current state जाँचें।") }
     var tradeHistory by remember { mutableStateOf("Trade history अभी load नहीं हुई।") }
+    var sizingEquity by remember { mutableStateOf("100000") }
+    var sizingEntry by remember { mutableStateOf("") }
+    var sizingStop by remember { mutableStateOf("") }
+    var sizingRiskPercent by remember { mutableStateOf("1") }
+    var sizingMaxNotional by remember { mutableStateOf("10000") }
+    var sizingQuantityStep by remember { mutableStateOf("1") }
+    var sizingSide by remember { mutableStateOf("BUY") }
+    var sizingResult by remember { mutableStateOf("Entry और stop price डालकर paper quantity calculate करें।") }
     var busy by remember { mutableStateOf(false) }
 
     MaterialTheme {
@@ -157,6 +165,33 @@ private fun QuantumApp() {
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Trade history refresh करें") }
+
+                Text("RISK-BUDGET POSITION SIZING · PAPER ONLY", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                OutlinedTextField(value = sizingEquity, onValueChange = { sizingEquity = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Account equity (₹)") }, singleLine = true)
+                OutlinedTextField(value = sizingEntry, onValueChange = { sizingEntry = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Entry price") }, singleLine = true)
+                OutlinedTextField(value = sizingStop, onValueChange = { sizingStop = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Stop-loss price") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { sizingSide = "BUY" }, modifier = Modifier.weight(1f), enabled = sizingSide != "BUY") { Text("BUY") }
+                    OutlinedButton(onClick = { sizingSide = "SELL" }, modifier = Modifier.weight(1f), enabled = sizingSide != "SELL") { Text("SELL") }
+                }
+                OutlinedTextField(value = sizingRiskPercent, onValueChange = { sizingRiskPercent = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Risk per trade (%) · max 2") }, singleLine = true)
+                OutlinedTextField(value = sizingMaxNotional, onValueChange = { sizingMaxNotional = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Maximum notional (₹)") }, singleLine = true)
+                OutlinedTextField(value = sizingQuantityStep, onValueChange = { sizingQuantityStep = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Quantity step (e.g. 1 or 0.001)") }, singleLine = true)
+                Button(
+                    enabled = !busy && sizingEntry.isNotBlank() && sizingStop.isNotBlank(),
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            sizingResult = withContext(Dispatchers.IO) {
+                                QuantumApi.positionSize(sizingEquity, sizingEntry, sizingStop, sizingSide,
+                                    sizingRiskPercent, sizingMaxNotional, sizingQuantityStep)
+                            }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Calculate Safe Paper Quantity") }
+                InfoCard("POSITION SIZING RESULT", "Risk and notional caps", sizingResult)
 
                 InfoCard("RESEARCH MODULES", "Indicators · SMC · Agent Council",
                     "Uploaded OHLC data पर deterministic research report। Data live-verified नहीं माना जाएगा।")

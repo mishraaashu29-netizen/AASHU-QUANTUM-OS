@@ -11,6 +11,7 @@ from aashu_quantum.data.quality import validate_candles
 from aashu_quantum.data.resample import aggregate_candles
 from aashu_quantum.orchestration.pipeline import run_research_pipeline
 from aashu_quantum.paper.ledger import PaperLedger
+from aashu_quantum.risk.sizing import calculate_position_size
 
 MAX_BODY_BYTES = 1_000_000
 WEB_ROOT = Path(__file__).resolve().parents[3] / "web"
@@ -64,7 +65,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation"}
+        allowed_post = {"/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -102,6 +103,20 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                 if not isinstance(enabled, bool):
                     raise ValueError("enabled must be boolean")
                 return _response(start_response, "200 OK", ledger.set_kill_switch(enabled))
+            if path == "/api/v1/risk/position-size":
+                required = ("equity", "entry_price", "stop_price", "side")
+                if any(key not in payload for key in required):
+                    raise ValueError("equity, entry_price, stop_price and side are required")
+                result = calculate_position_size(
+                    equity=payload["equity"],
+                    entry_price=payload["entry_price"],
+                    stop_price=payload["stop_price"],
+                    side=payload["side"],
+                    risk_fraction=payload.get("risk_fraction", 0.01),
+                    max_notional=payload.get("max_notional", 10_000.0),
+                    quantity_step=payload.get("quantity_step", 1.0),
+                )
+                return _response(start_response, "200 OK" if result["approved"] else "400 Bad Request", result)
             if path == "/api/v1/paper/valuation":
                 prices = payload.get("prices")
                 if not isinstance(prices, dict):

@@ -248,3 +248,30 @@ def test_timeframe_aggregation_api_rejects_unsupported_interval():
     })
     assert status == "400 Bad Request"
     assert body["error"] == "INVALID_REQUEST"
+
+
+def test_position_sizing_api_returns_bounded_paper_calculation():
+    status, body = call_app("POST", "/api/v1/risk/position-size", {
+        "equity": 10_000, "entry_price": 100, "stop_price": 98,
+        "side": "BUY", "risk_fraction": 0.01, "max_notional": 10_000,
+    })
+    assert status == "200 OK"
+    assert body["approved"] is True
+    assert body["quantity"] == 50
+    assert body["estimated_risk"] == 100
+    assert body["live_verified"] is False
+    assert body["live_order_created"] is False
+
+
+def test_position_sizing_api_rejects_invalid_stop():
+    status, body = call_app("POST", "/api/v1/risk/position-size", {
+        "equity": 100_000, "entry_price": 100, "stop_price": 101, "side": "BUY",
+    })
+    assert status == "400 Bad Request"
+    assert body["reason"] == "BUY_STOP_MUST_BE_BELOW_ENTRY"
+
+
+def test_position_sizing_api_requires_core_fields():
+    status, body = call_app("POST", "/api/v1/risk/position-size", {"equity": 100_000})
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
