@@ -95,6 +95,9 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var angelPublicIp by remember { mutableStateOf("") }
     var angelMac by remember { mutableStateOf("") }
     var angelStatus by remember { mutableStateOf("स्थिति जाँचने के लिए Refresh दबाएँ।") }
+    var streamExchange by remember { mutableStateOf("NSE") }
+    var streamToken by remember { mutableStateOf("") }
+    var streamReport by remember { mutableStateOf("Angel One से Connect होने के बाद verified instrument token डालें।") }
     var apiStatus by remember { mutableStateOf("अभी जाँच नहीं हुई") }
     var engineEnabled by remember { mutableStateOf(false) }
     var portfolio by remember { mutableStateOf("Portfolio देखने के लिए Refresh दबाएँ।") }
@@ -197,6 +200,73 @@ private fun QuantumApp(openResearch: Boolean = false) {
                             colors = CardDefaults.cardColors(containerColor = Color.White)
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("ANGEL ONE · LIVE LTP", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Read-only market feed", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                OutlinedTextField(
+                                    value = streamExchange,
+                                    onValueChange = { streamExchange = it.uppercase().filter { ch -> ch.isLetter() }.take(3) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Exchange (NSE / NFO / BSE / BFO / MCX)") }
+                                )
+                                OutlinedTextField(
+                                    value = streamToken,
+                                    onValueChange = { streamToken = it.filter { ch -> ch.isDigit() }.take(20) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Verified instrument token") },
+                                    placeholder = { Text("Official instrument master से token डालें") }
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Button(
+                                        onClick = {
+                                            busy = true
+                                            scope.launch {
+                                                streamReport = withContext(Dispatchers.IO) {
+                                                    QuantumApi.angelOneStreamStart(streamExchange, streamToken)
+                                                }
+                                                busy = false
+                                            }
+                                        },
+                                        enabled = !busy && streamToken.isNotBlank(),
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Start") }
+                                    OutlinedButton(
+                                        onClick = {
+                                            busy = true
+                                            scope.launch {
+                                                streamReport = withContext(Dispatchers.IO) { QuantumApi.angelOneStreamLatest() }
+                                                busy = false
+                                            }
+                                        },
+                                        enabled = !busy,
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Refresh LTP") }
+                                    OutlinedButton(
+                                        onClick = {
+                                            busy = true
+                                            scope.launch {
+                                                streamReport = withContext(Dispatchers.IO) { QuantumApi.angelOneStreamStop() }
+                                                busy = false
+                                            }
+                                        },
+                                        enabled = !busy,
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Stop") }
+                                }
+                                Text(streamReport, color = Ink, fontSize = 13.sp)
+                                Text(
+                                    "पहले Setup में Angel One Connect करें। Token official instrument master से verify करें। केवल fresh binary LTP tick दिखेगा; कोई order नहीं भेजा जाता।",
+                                    color = Muted, fontSize = 11.sp
+                                )
+                            }
+                        }
                                 Text("PRICE CHART", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text("Chart data का इंतज़ार है", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                                 Text("Verified OHLC candles उपलब्ध होते ही यहाँ price chart खुलेगा। अभी कोई काल्पनिक candle या price नहीं दिखाई जा रही।", color = Muted, fontSize = 12.sp)
