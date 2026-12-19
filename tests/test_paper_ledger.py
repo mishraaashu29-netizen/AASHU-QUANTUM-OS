@@ -59,3 +59,20 @@ def test_kill_switch_blocks_execution(tmp_path):
         db.execute("UPDATE portfolio SET kill_switch=1 WHERE id=1")
     result = ledger.execute(order())
     assert result["reason"] == "KILL_SWITCH_ACTIVE"
+
+
+def test_kill_switch_can_be_enabled_and_disabled(tmp_path):
+    ledger = PaperLedger(tmp_path / "ledger.sqlite3")
+    assert ledger.set_kill_switch(True)["kill_switch"] is True
+    blocked = ledger.execute(order("blocked"))
+    assert blocked["reason"] == "KILL_SWITCH_ACTIVE"
+    assert ledger.set_kill_switch(False)["kill_switch"] is False
+    assert ledger.execute(order("allowed"))["executed"] is True
+
+
+def test_trade_csv_export_contains_header_and_trade(tmp_path):
+    ledger = PaperLedger(tmp_path / "ledger.sqlite3")
+    ledger.execute(order("csv-order"))
+    exported = ledger.export_trades_csv()
+    assert "request_id,symbol,side" in exported
+    assert "csv-order,DEMO,BUY" in exported
