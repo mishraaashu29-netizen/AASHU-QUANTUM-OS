@@ -343,8 +343,8 @@ internal object QuantumApi {
                 val exchange = tick.optString("exchange")
                 if (!price.isFinite() || price <= 0.0 || token.isBlank() || exchange.isBlank()) null
                 else "$exchange · Token $token · LTP ₹%.2f".format(price)
-            }.joinToString("\\n").ifBlank { "Valid LTP tick उपलब्ध नहीं है।" } +
-                "\\nVerified binary tick · Freshness checked · Orders disabled"
+            }.joinToString("\n").ifBlank { "Valid LTP tick उपलब्ध नहीं है।" } +
+                "\nVerified binary tick · Freshness checked · Orders disabled"
         }
     }
 
