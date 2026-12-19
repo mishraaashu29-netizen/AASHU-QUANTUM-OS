@@ -153,3 +153,46 @@ def test_paper_order_endpoint_persists_and_rejects_duplicate(tmp_path):
     status, duplicate = request()
     assert status == "409 Conflict"
     assert duplicate["reason"] == "DUPLICATE_REQUEST_ID"
+
+
+def test_paper_kill_switch_endpoint_blocks_and_reenables_orders(tmp_path):
+    app = create_app(tmp_path / "paper.sqlite3")
+    def request(payload):
+        body = json.dumps(payload).encode()
+        captured = {}
+        def start_response(status, headers):
+            captured["status"] = status
+        response = b"".join(app({
+            "REQUEST_METHOD": "POST", "PATH_INFO": "/api/v1/paper/kill-switch",
+            "CONTENT_TYPE": "application/json", "CONTENT_LENGTH": str(len(body)),
+            "wsgi.input": io.BytesIO(body),
+        }, start_response))
+        return captured["status"], json.loads(response)
+    status, result = request({"enabled": True})
+    assert status == "200 OK" and result["kill_switch"] is True
+    status, invalid = request({"enabled": "yes"})
+    assert status == "400 Bad Request"
+    assert invalid["error"] == "INVALID_REQUEST"
+
+
+def test_paper_trade_csv_export_route(tmp_path):
+    app = create_app(tmp_path / "paper.sqlite3")
+    payload = {"request_id": "csv-api-1", "symbol": "DEMO", "side": "BUY",
+               "quantity": 1, "reference_price": 100, "stop_price": 99}
+    body = json.dumps(payload).encode()
+    app({
+        "REQUEST_METHOD": "POST", "PATH_INFO": "/api/v1/paper/orders",
+        "CONTENT_TYPE": "application/json", "CONTENT_LENGTH": str(len(body)),
+        "wsgi.input": io.BytesIO(body),
+    }, lambda status, headers: None)
+    captured = {}
+    def start_response(status, headers):
+        captured["status"] = status
+        captured["headers"] = dict(headers)
+    output = b"".join(app({
+        "REQUEST_METHOD": "GET", "PATH_INFO": "/api/v1/paper/trades.csv",
+        "wsgi.input": io.BytesIO(), "CONTENT_LENGTH": "0",
+    }, start_response)).decode()
+    assert captured["status"] == "200 OK"
+    assert "text/csv" in captured["headers"]["Content-Type"]
+    assert "csv-api-1,DEMO,BUY" in output
