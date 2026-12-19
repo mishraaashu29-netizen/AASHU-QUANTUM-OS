@@ -7,6 +7,8 @@ The native Android client is a Kotlin + Jetpack Compose foundation. It currently
 - Explicit PAPER ONLY status.
 - Manual health check against the local Python API.
 - Read-only paper portfolio snapshot.
+- Market coverage panel that clearly reports pending provider integration and no live data.
+- JSON OHLC candle submission to the existing research API and display of its research report.
 - Clear disconnected state when the API is not running.
 - No broker credentials, live order endpoint, or real-money execution.
 
@@ -25,12 +27,15 @@ GitHub Actions runs these commands and uploads a debug APK artifact when success
 
 ## Local API
 
+Research requests must contain a `candles` array matching the Python API OHLC schema; the research council requires sufficient candle history (55 or more candles). Client-provided candles remain unverified.
+
 The app currently targets `http://127.0.0.1:8000`. Start the Python API on the same Android device before using the connection buttons. Android cleartext HTTP is enabled only because this is a local development scaffold; it must be replaced with authenticated TLS before remote deployment.
 
 ## Known limitations
 
 - The app does not start Termux or the Python API.
-- The app does not yet render research reports, SMC charts, valuation, kill-switch controls, or trade history.
+- Research currently accepts pasted JSON candles only; a native CSV importer and SMC chart visualization are not yet implemented.
+- Valuation, kill-switch controls, and trade history screens are not yet integrated.
 - The local API address is currently fixed in `QuantumApi.kt`.
 - This foundation is not a production trading app.
 - A successful GitHub build is required before an APK can be called build-verified.
