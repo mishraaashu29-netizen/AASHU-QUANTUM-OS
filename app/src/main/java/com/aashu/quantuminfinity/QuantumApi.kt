@@ -76,10 +76,49 @@ internal object QuantumApi {
     fun portfolio(): String = get("/api/v1/paper/portfolio") { json ->
         val cash = json.optDouble("cash", Double.NaN)
         val pnl = json.optDouble("realized_pnl_after_fees", Double.NaN)
-        if (!cash.isFinite() || !pnl.isFinite()) {
+        val fees = json.optDouble("fees_paid", Double.NaN)
+        val positions = json.optJSONArray("positions")
+        val holdings = if (positions == null || positions.length() == 0) "कोई खुली position नहीं" else
+            (0 until positions.length()).joinToString("\n") { index ->
+                val item = positions.optJSONObject(index)
+                "\${item?.optString("symbol")} · Qty \${item?.opt("quantity")} · Avg ₹\${item?.opt("average_cost")}"
+            }
+        if (!cash.isFinite() || !pnl.isFinite() || !fees.isFinite()) {
             "Portfolio response अधूरा या invalid है।"
         } else {
-            "Virtual cash: ₹%.2f\nRealized P&L after fees: ₹%.2f\nKill switch: ${if (json.optBoolean("kill_switch")) "ON" else "OFF"}".format(cash, pnl)
+            "Cash: ₹%.2f\nबंद ट्रेड का P&L: ₹%.2f\nकुल Fees: ₹%.2f\nखुली Positions:\n%s".format(cash, pnl, fees, holdings)
+        }
+    }
+
+    fun valuation(pricesJson: String): String {
+        return try {
+            if (pricesJson.toByteArray(Charsets.UTF_8).size > 100_000) {
+                return "Price JSON 100 KB limit से बड़ा है।"
+            }
+            val prices = JSONObject(pricesJson)
+            if (prices.length() == 0) return "हर खुली position का current price डालें।"
+            post("/api/v1/paper/valuation", JSONObject().put("prices", prices)) { json ->
+                val complete = json.optBoolean("complete", false)
+                val realized = json.optDouble("realized_pnl_after_fees", Double.NaN)
+                val cash = json.optDouble("cash", Double.NaN)
+                val missing = json.optJSONArray("missing_symbols")
+                val missingText = if (missing == null || missing.length() == 0) "" else
+                    (0 until missing.length()).joinToString(", ") { missing.optString(it) }
+                if (!complete) {
+                    "कुल P&L अभी नहीं निकाला जा सकता। इन positions का current price बाकी है: $missingText\nबंद ट्रेड का P&L: ₹%.2f\nData: आपके दिए हुए prices, live verified नहीं।".format(realized)
+                } else {
+                    val unrealized = json.optDouble("unrealized_pnl", Double.NaN)
+                    val total = json.optDouble("total_pnl_after_fees", Double.NaN)
+                    val equity = json.optDouble("equity", Double.NaN)
+                    if (!unrealized.isFinite() || !total.isFinite() || !equity.isFinite() || !cash.isFinite()) {
+                        "P&L response अधूरा है; गलत total नहीं दिखाया गया।"
+                    } else {
+                        "कुल P&L: ₹%.2f\nखुले ट्रेड का P&L: ₹%.2f\nबंद ट्रेड का P&L: ₹%.2f\nCash: ₹%.2f\nकुल Portfolio Value: ₹%.2f\nPrices: आपके दिए हुए · Live verified नहीं".format(total, unrealized, realized, cash, equity)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            """Current prices सही JSON में डालें। Example: {"DEMO":110}"""
         }
     }
 
