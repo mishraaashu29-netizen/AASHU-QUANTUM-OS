@@ -11,8 +11,8 @@ Last reviewed: 2026-12-19
 | Persistent paper ledger | IMPLEMENTED | SQLite paper-only ledger, trade journal, kill switch and CSV export |
 | Portfolio valuation | TESTED | User-supplied unverified marks; partial marks withhold total equity/P&L |
 | Risk-budget position sizing | IMPLEMENTED | Paper-only calculator, API and Android input panel |
-| Multi-timeframe alignment | IMPLEMENTED | New API compares separately supplied 1m/5m/15m/1h/4h/1d candle sets; Python CI passed run 50475421215 |\n| Portfolio risk assessment | IMPLEMENTED | New API calculates gross exposure, position concentration and aggregate stop-distance risk from supplied marks; latest CI pending |
-| Android app shell | IMPLEMENTED | Kotlin + Jetpack Compose source under app/ |
+| Multi-timeframe alignment | IMPLEMENTED | New API compares separately supplied 1m/5m/15m/1h/4h/1d candle sets; Python CI passed run 50475421215 |\n| Portfolio risk assessment | TESTED | API calculates gross exposure, position concentration and aggregate stop-distance risk from supplied marks; Python CI passed on PR #18 head |
+| Android app shell | TESTED IN CI | Kotlin + Jetpack Compose source; Android unit-test and debug-APK workflows passed on PR #18 head |
 | Android build pipeline | IMPLEMENTED | GitHub Actions runs unit tests and assembles a debug APK |
 | Live trading | DISABLED | No broker integration or real-money order endpoint |
 
@@ -66,9 +66,11 @@ Branch: `feature/portfolio-risk-intelligence`
 Branch: `feature/android-portfolio-risk-panel`
 
 - Adds a Hindi-first Android panel for equity and a JSON array of open long positions.
-- Calls `POST /api/v1/risk/portfolio-assessment` and displays gross exposure and aggregate estimated stop-distance risk.
+- Calls `POST /api/v1/risk/portfolio-assessment` and displays gross exposure, max position concentration, aggregate estimated stop-distance risk, limit breaches and missing stop symbols.
 - Missing stop prices are reported as incomplete by the backend; the aggregate stop-risk total is withheld.
 - Inputs remain user-supplied and unverified; the panel does not create or modify orders.
+- PR #18 Python CI passed (run `50477265319`) and Android CI passed (run `50477265292`); its debug APK artifact is available until 2027-01-02.
+- Physical Android device testing has not been performed.
 
 ## Known limitations
 
@@ -78,7 +80,7 @@ Branch: `feature/android-portfolio-risk-panel`
 - Android does not start Termux or the Python API; the API must be started separately.
 - No authentication or remote deployment is provided.
 - No live trading or real-money order execution is available.
-- Multi-timeframe alignment is an API capability only; the Android UI does not yet submit multiple independent timeframe datasets.\n- Android portfolio risk panel source is added on a feature branch; Android CI and device behavior must pass before it is considered tested.
+- Multi-timeframe alignment is an API capability only; the Android UI does not yet submit multiple independent timeframe datasets.\n- Android portfolio risk panel passed Android CI, but physical device behavior has not been tested.
 
 ## Release rule
 

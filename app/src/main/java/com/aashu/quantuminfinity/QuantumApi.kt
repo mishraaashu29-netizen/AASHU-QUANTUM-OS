@@ -177,8 +177,26 @@ internal object QuantumApi {
                 val gross = json.opt("gross_exposure")?.toString() ?: "N/A"
                 val grossFraction = json.opt("gross_exposure_fraction")?.toString() ?: "N/A"
                 val stopRisk = json.opt("total_estimated_stop_risk")?.toString() ?: "WITHHELD"
-                val concentration = "See per-position equity_fraction in API response"
-                "PORTFOLIO RISK · $status\\nGross exposure: ₹$gross\\nGross / equity: $grossFraction\\nMax position concentration: $concentration\\nAggregate stop-distance risk: $stopRisk\\nData: user supplied · unverified\\nकोई order create नहीं हुआ।"
+                val positionDetails = json.optJSONArray("positions")
+                var maxConcentration = 0.0
+                if (positionDetails != null) {
+                    for (index in 0 until positionDetails.length()) {
+                        val fraction = positionDetails.optJSONObject(index)?.optDouble("equity_fraction", 0.0) ?: 0.0
+                        if (fraction > maxConcentration) maxConcentration = fraction
+                    }
+                }
+                val concentration = "%.1f%%".format(maxConcentration * 100.0)
+                val breachesArray = json.optJSONArray("breaches")
+                val breaches = if (breachesArray == null || breachesArray.length() == 0) {
+                    "कोई limit breach नहीं"
+                } else {
+                    (0 until breachesArray.length()).joinToString(", ") { breachesArray.optString(it) }
+                }
+                val missingStops = json.optJSONArray("missing_stop_symbols")
+                val missing = if (missingStops == null || missingStops.length() == 0) "नहीं" else {
+                    (0 until missingStops.length()).joinToString(", ") { missingStops.optString(it) }
+                }
+                "PORTFOLIO RISK · $status\nGross exposure: ₹$gross\nGross / equity: $grossFraction\nMax position concentration: $concentration\nAggregate stop-distance risk: $stopRisk\nLimit breaches: $breaches\nMissing stops: $missing\nData: user supplied · unverified\nकोई order create नहीं हुआ।"
             }
         } catch (e: Exception) {
             "Portfolio assessment failed: ${e.message ?: "invalid JSON"}"
