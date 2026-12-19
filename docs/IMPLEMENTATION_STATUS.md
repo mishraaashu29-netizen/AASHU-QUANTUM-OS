@@ -14,7 +14,7 @@ Last reviewed: 2026-12-19
 | Multi-timeframe alignment | IMPLEMENTED | Deterministic council compares 2–6 separately supplied candle sets |
 | Walk-forward backtesting | IMPLEMENTED | Sequential train/test folds, causal next-bar execution and fee/slippage assumptions |
 | Portfolio risk assessment | TESTED | Gross exposure, concentration and aggregate stop-distance risk |
-| Android app shell | TESTED IN CI | Jetpack Compose debug build and unit tests passed on PR #20 head |
+| Android app shell | TESTED IN CI | Simplified three-tab Compose app; Android unit tests and debug APK build passed on PR #33 head (run 50504162683) |
 | Android local network policy | TESTED IN CI | Cleartext denied by default; localhost exception; Android CI run 50477864131 passed |
 | Live trading | DISABLED | No broker integration or real-money order endpoint |
 
@@ -55,6 +55,8 @@ Last reviewed: 2026-12-19
 - PR #20 Python CI passed: run 50477871032.
 - PR #20 Android CI passed: run 50477864131; debug artifact 17305064961.
 - PR #21 Python CI passed: runs 50479130595 and 50479137331; Android CI was pending when the walk-forward branch was started.
+- PR #33 Python CI passed on Python 3.11, 3.12 and 3.13: run 50504162677.
+- PR #33 Android CI passed: run 50504162683; Android unit tests, debug APK build and artifact upload completed successfully. Artifact 17316112597 (9,112,876 bytes; expires 2027-01-02).
 
 ## Release rule
 
