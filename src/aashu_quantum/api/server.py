@@ -12,6 +12,7 @@ from aashu_quantum.data.resample import aggregate_candles
 from aashu_quantum.orchestration.pipeline import run_research_pipeline
 from aashu_quantum.paper.ledger import PaperLedger
 from aashu_quantum.risk.sizing import calculate_position_size
+from aashu_quantum.agents.multi_timeframe import analyze_multi_timeframe
 
 MAX_BODY_BYTES = 1_000_000
 WEB_ROOT = Path(__file__).resolve().parents[3] / "web"
@@ -65,7 +66,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size"}
+        allowed_post = {"/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -117,6 +118,11 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                     quantity_step=payload.get("quantity_step", 1.0),
                 )
                 return _response(start_response, "200 OK" if result["approved"] else "400 Bad Request", result)
+            if path == "/api/v1/research/multi-timeframe":
+                frames = payload.get("frames")
+                if not isinstance(frames, dict):
+                    raise ValueError("frames must be an object mapping timeframe names to candle arrays")
+                return _response(start_response, "200 OK", analyze_multi_timeframe(frames))
             if path == "/api/v1/paper/valuation":
                 prices = payload.get("prices")
                 if not isinstance(prices, dict):
