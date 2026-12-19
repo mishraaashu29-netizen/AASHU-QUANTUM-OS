@@ -61,6 +61,7 @@
           <label>Stop price<input id="paper-stop" type="number" min="0.000001" step="any" value="99" required></label>
           <button class="primary" type="submit">Simulate paper order →</button>
         </form>
+        <div class="paper-actions"><button id="kill-switch-btn" class="secondary" type="button" aria-pressed="false">Enable paper kill switch</button><a class="export-link" href="/api/v1/paper/trades.csv">Export trade journal CSV ↓</a></div>
         <p id="paper-status" class="action-status" role="status">Paper account तैयार है।</p>
       </div>
       <aside class="panel">

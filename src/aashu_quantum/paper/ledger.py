@@ -1,16 +1,17 @@
 """Persistent SQLite paper-trading ledger. No broker or live order integration."""
 from __future__ import annotations
 
+import csv
+import io
 import json
 import math
 import os
 import sqlite3
-import uuid
 from pathlib import Path
 from typing import Any
 
 from aashu_quantum.quant.paper_execution import execute_paper_order
-from aashu_quantum.risk.gate import PaperOrderRequest, RiskLimits
+from aashu_quantum.risk.gate import PaperOrderRequest
 
 DEFAULT_STARTING_CASH = 100_000.0
 
@@ -62,6 +63,9 @@ class PaperLedger:
                        (self.starting_cash, self.starting_cash, self.starting_cash,
                         self.starting_cash, 0.0, "{}", "{}", 0.0, 0.0))
 
+    def _connect_snapshot(self):
+        return self._connect()
+
     def snapshot(self) -> dict[str, Any]:
         with self._connect() as db:
             row = db.execute("SELECT * FROM portfolio WHERE id=1").fetchone()
@@ -79,6 +83,30 @@ class PaperLedger:
             "trades": [dict(t) for t in trades],
             "live_orders_enabled": False,
         }
+
+    def set_kill_switch(self, enabled: bool) -> dict[str, Any]:
+        if not isinstance(enabled, bool):
+            raise ValueError("enabled must be boolean")
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("UPDATE portfolio SET kill_switch=? WHERE id=1", (int(enabled),))
+            db.commit()
+        return {"kill_switch": enabled, "mode": "PAPER_ONLY", "live_orders_enabled": False}
+
+    def export_trades_csv(self, limit: int = 10000) -> str:
+        """Return at most 10,000 newest-first paper trades as CSV."""
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10000:
+            raise ValueError("limit must be an integer from 1 to 10000")
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT sequence,request_id,symbol,side,quantity,fill_price,fee,realized_pnl,created_at,mode "
+                "FROM trades ORDER BY sequence DESC LIMIT ?", (limit,)
+            ).fetchall()
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(["sequence", "request_id", "symbol", "side", "quantity", "fill_price", "fee", "realized_pnl", "created_at", "mode"])
+        writer.writerows([tuple(row) for row in rows])
+        return output.getvalue()
 
     def execute(self, payload: dict[str, Any]) -> dict[str, Any]:
         request_id = payload.get("request_id")
