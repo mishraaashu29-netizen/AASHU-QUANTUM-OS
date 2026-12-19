@@ -41,7 +41,9 @@ def analyze_market(candles: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     ema50 = ema(closes, 50)[-1]
     rsi14 = rsi(closes, 14)[-1]
     atr14 = atr(rows, 14)[-1]
-    smc = analyze_smc(rows, lookback=5)[-1]
+    smc_history = analyze_smc(rows, lookback=5)
+    smc = smc_history[-1]
+    chart_smc = [{**item, "index": index} for index, item in enumerate(smc_history[-120:])]
 
     trend_signal = "BUY" if ema20 > ema50 else "SELL" if ema20 < ema50 else "WAIT"
     if rsi14 is None or rsi14 >= 70 or rsi14 <= 30:
@@ -109,6 +111,7 @@ def analyze_market(candles: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "consensus": {"buy_votes": buy_votes, "sell_votes": sell_votes, "directional_agents": 3,
                       "reason": consensus_reason},
         "agents": agents,
+        "smc_history": chart_smc,
         "latest_price": closes[-1],
         "live_orders_enabled": False,
         "paper_order_created": False,

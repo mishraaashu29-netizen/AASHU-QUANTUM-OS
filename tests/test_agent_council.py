@@ -42,3 +42,19 @@ def test_council_rejects_duplicate_timestamps():
     rows[20]["timestamp"] = rows[19]["timestamp"]
     with pytest.raises(ValueError):
         analyze_market(rows)
+
+
+
+def test_council_exposes_bounded_smc_history_for_charting():
+    result = analyze_market(sample_candles(150))
+    history = result["smc_history"]
+    assert len(history) == 120
+    assert history[0]["index"] == 0
+    assert history[-1]["index"] == 119
+    for item in history:
+        assert isinstance(item["bos_bullish"], bool)
+        assert isinstance(item["bos_bearish"], bool)
+        assert isinstance(item["choch_bullish"], bool)
+        assert isinstance(item["choch_bearish"], bool)
+        assert isinstance(item["fvg_bullish"], bool)
+        assert isinstance(item["fvg_bearish"], bool)

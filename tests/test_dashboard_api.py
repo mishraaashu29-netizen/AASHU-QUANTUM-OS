@@ -54,6 +54,8 @@ def test_research_returns_council_report_without_order():
     assert status == "200 OK"
     assert body["ok"] is True
     assert body["report"]["research"]["mode"] == "RESEARCH_ONLY"
+    assert len(body["report"]["research"]["smc_history"]) == len(candles())
+    assert body["report"]["research"]["smc_history"][-1]["index"] == len(candles()) - 1
     assert body["report"]["data"]["live_verified"] is False
     assert body["report"]["live_orders_enabled"] is False
     assert body["report"]["paper_order_created"] is False
@@ -219,3 +221,30 @@ def test_paper_valuation_api_marks_are_unverified_and_not_persisted(tmp_path):
     assert valuation["data_kind"] == "USER_SUPPLIED_UNVERIFIED_MARKS"
     assert valuation["equity"] is not None
     assert post("/api/v1/paper/valuation", {"prices": {"DEMO": -1}})[0] == "400 Bad Request"
+
+
+def test_timeframe_aggregation_api_returns_only_complete_unverified_bars():
+    source = []
+    for index in range(10):
+        source.append({
+            "timestamp": f"2026-12-19T09:{15 + index:02d}:00+00:00",
+            "open": 100 + index, "high": 103 + index,
+            "low": 98 + index, "close": 102 + index, "volume": 5,
+        })
+    status, body = call_app("POST", "/api/v1/data/aggregate", {
+        "candles": source, "interval_seconds": 300,
+    })
+    assert status == "200 OK"
+    assert body["status"] == "AGGREGATED_UNVERIFIED"
+    assert body["live_verified"] is False
+    assert body["output_count"] == 2
+    assert body["candles"][0]["timestamp"] == "2026-12-19T09:15:00Z"
+    assert body["candles"][0]["volume"] == 25.0
+
+
+def test_timeframe_aggregation_api_rejects_unsupported_interval():
+    status, body = call_app("POST", "/api/v1/data/aggregate", {
+        "candles": candles(60), "interval_seconds": 120,
+    })
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
