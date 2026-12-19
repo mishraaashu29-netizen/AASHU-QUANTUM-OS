@@ -1,8 +1,4 @@
-"""Small standard-library WSGI API for the AASHU dashboard.
-
-The server binds to loopback by default. It accepts user-supplied OHLC candles
-for research only; it has no broker, order-placement, or persistence route.
-"""
+"""Small standard-library WSGI API for the AASHU dashboard; loopback and paper-only."""
 from __future__ import annotations
 
 import json
@@ -20,8 +16,7 @@ WEB_ROOT = Path(__file__).resolve().parents[3] / "web"
 STATIC_FILES = {"/assets/dashboard.css": ("dashboard.css", "text/css; charset=utf-8"),
                 "/assets/dashboard.js": ("dashboard.js", "text/javascript; charset=utf-8")}
 JSON_HEADERS = [("Content-Type", "application/json; charset=utf-8"),
-                ("Cache-Control", "no-store"),
-                ("X-Content-Type-Options", "nosniff")]
+                ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")]
 
 
 def _response(start_response: Callable[..., Any], status: str, payload: Mapping[str, Any]) -> list[bytes]:
@@ -30,9 +25,7 @@ def _response(start_response: Callable[..., Any], status: str, payload: Mapping[
     return [body]
 
 
-
 def _static_response(start_response: Callable[..., Any], path: Path, content_type: str) -> list[bytes]:
-    """Serve only fixed dashboard assets selected by the route allowlist."""
     try:
         body = path.read_bytes()
     except OSError:
@@ -46,8 +39,8 @@ def _static_response(start_response: Callable[..., Any], path: Path, content_typ
 
 
 def create_app(database_path: str | Path | None = None) -> Callable[..., Iterable[bytes]]:
-    """Create a local WSGI app with research and persistent paper-only routes."""
     ledger = PaperLedger(database_path)
+
     def app(environ: Mapping[str, Any], start_response: Callable[..., Any]) -> list[bytes]:
         method = str(environ.get("REQUEST_METHOD", "GET")).upper()
         path = str(environ.get("PATH_INFO", "/"))
@@ -57,15 +50,21 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
             filename, content_type = STATIC_FILES[path]
             return _static_response(start_response, WEB_ROOT / filename, content_type)
         if method == "GET" and path == "/api/v1/health":
-            return _response(start_response, "200 OK", {
-                "status": "ok", "service": "aashu-quantum-dashboard-api",
-                "mode": "PAPER_ONLY", "live_orders_enabled": False,
-            })
+            return _response(start_response, "200 OK", {"status": "ok", "service": "aashu-quantum-dashboard-api",
+                                                        "mode": "PAPER_ONLY", "live_orders_enabled": False})
         if method == "GET" and path == "/api/v1/markets":
             return _response(start_response, "200 OK", market_catalog())
         if method == "GET" and path == "/api/v1/paper/portfolio":
             return _response(start_response, "200 OK", ledger.snapshot())
-        if path not in {"/api/v1/research", "/api/v1/paper/orders"}:
+        if method == "GET" and path == "/api/v1/paper/trades.csv":
+            body = ledger.export_trades_csv().encode("utf-8")
+            start_response("200 OK", [("Content-Type", "text/csv; charset=utf-8"),
+                                      ("Content-Disposition", 'attachment; filename="aashu-paper-trades.csv"'),
+                                      ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
+                                      ("Content-Length", str(len(body)))])
+            return [body]
+        allowed_post = {"/api/v1/research", "/api/v1/paper/orders", "/api/v1/paper/kill-switch"}
+        if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
             return _response(start_response, "405 Method Not Allowed", {"error": "METHOD_NOT_ALLOWED"})
@@ -91,6 +90,11 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
             payload = json.loads(raw.decode("utf-8"))
             if not isinstance(payload, dict):
                 raise ValueError("request body must be a JSON object")
+            if path == "/api/v1/paper/kill-switch":
+                enabled = payload.get("enabled")
+                if not isinstance(enabled, bool):
+                    raise ValueError("enabled must be boolean")
+                return _response(start_response, "200 OK", ledger.set_kill_switch(enabled))
             if path == "/api/v1/paper/orders":
                 result = ledger.execute(payload)
                 status = "200 OK" if result.get("executed") else "409 Conflict"
@@ -105,30 +109,21 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
             source = payload.get("source", "client-upload")
             if not isinstance(source, str) or not source.strip() or len(source) > 100:
                 raise ValueError("source must be a non-empty string of at most 100 characters")
-            report = run_research_pipeline(
-                validated,
-                source_status={
-                    "status": "FRESH_UNVERIFIED",
-                    "source": source,
-                    "data_kind": "CLIENT_SUPPLIED_UNVERIFIED",
-                    "live_verified": False,
-                },
-                require_live_verified=require_live,
-            )
+            report = run_research_pipeline(validated, source_status={
+                "status": "FRESH_UNVERIFIED", "source": source,
+                "data_kind": "CLIENT_SUPPLIED_UNVERIFIED", "live_verified": False,
+            }, require_live_verified=require_live)
             return _response(start_response, "200 OK", {"ok": True, "report": report})
         except (UnicodeDecodeError, json.JSONDecodeError):
             return _response(start_response, "400 Bad Request", {"error": "INVALID_JSON"})
         except (ValueError, TypeError) as exc:
             return _response(start_response, "400 Bad Request", {"error": "INVALID_REQUEST", "detail": str(exc)})
         except Exception:
-            # Keep internal exception details out of client responses.
             return _response(start_response, "500 Internal Server Error", {"error": "INTERNAL_ERROR"})
-
     return app
 
 
 def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
-    """Run the dashboard API; loopback binding prevents LAN exposure by default."""
     if host not in {"127.0.0.1", "localhost", "::1"}:
         raise ValueError("dashboard API must bind to loopback; remote binding is disabled")
     if isinstance(port, bool) or not isinstance(port, int) or not 1024 <= port <= 65535:
