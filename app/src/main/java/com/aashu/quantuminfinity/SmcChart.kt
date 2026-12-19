@@ -1,6 +1,7 @@
 package com.aashu.quantuminfinity
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -24,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 private val ChartGrid = Color(0xFF29415B)
 private val Bull = Color(0xFF36D399)
@@ -36,13 +39,15 @@ private val EmaSlow = Color(0xFFB69CFF)
 @Composable
 internal fun SmcChart(data: SmcChartData) {
     var visibleCount by remember(data.candles.size) { mutableIntStateOf(minOf(60, data.candles.size)) }
+    var windowStart by remember(data.candles.size) { mutableIntStateOf((data.candles.size - minOf(60, data.candles.size)).coerceAtLeast(0)) }
+    val windowEnd = (windowStart + visibleCount).coerceAtMost(data.candles.size)
     val visible = data.copy(
-        candles = data.candles.takeLast(visibleCount),
-        structure = data.structure.takeLast(visibleCount),
-        ema20 = data.ema20.takeLast(visibleCount),
-        ema50 = data.ema50.takeLast(visibleCount),
-        rsi14 = data.rsi14.takeLast(visibleCount),
-        atr14 = data.atr14.takeLast(visibleCount)
+        candles = data.candles.subList(windowStart.coerceAtMost(windowEnd), windowEnd),
+        structure = data.structure.subList(windowStart.coerceAtMost(windowEnd), windowEnd),
+        ema20 = data.ema20.subList(windowStart.coerceAtMost(windowEnd), windowEnd),
+        ema50 = data.ema50.subList(windowStart.coerceAtMost(windowEnd), windowEnd),
+        rsi14 = data.rsi14.subList(windowStart.coerceAtMost(windowEnd), windowEnd),
+        atr14 = data.atr14.subList(windowStart.coerceAtMost(windowEnd), windowEnd)
     )
     val bosCount = visible.structure.count { it.bosBullish || it.bosBearish }
     val chochCount = visible.structure.count { it.chochBullish || it.chochBearish }
@@ -57,13 +62,20 @@ internal fun SmcChart(data: SmcChartData) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(30, 60, 120, data.candles.size).distinct().filter { it <= data.candles.size }.forEach { count ->
                 OutlinedButton(
-                    onClick = { visibleCount = count },
+                    onClick = { visibleCount = count; windowStart = (data.candles.size - count).coerceAtLeast(0) },
                     enabled = visibleCount != count
                 ) { Text("$count", fontSize = 11.sp) }
             }
         }
-        Text("PRICE · SMC · EMA", color = Color(0xFF59D6E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Canvas(modifier = Modifier.fillMaxWidth().height(220.dp)) {
+        Text("PRICE · SMC · EMA  ·  DRAG HORIZONTALLY TO PAN", color = Color(0xFF59D6E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Canvas(modifier = Modifier.fillMaxWidth().height(220.dp).pointerInput(data.candles.size, visibleCount) {
+            detectDragGestures { change, dragAmount ->
+                change.consume()
+                val candleStep = size.width / visibleCount.coerceAtLeast(1)
+                val shift = (-dragAmount.x / candleStep).roundToInt()
+                windowStart = (windowStart + shift).coerceIn(0, (data.candles.size - visibleCount).coerceAtLeast(0))
+            }
+        }) {
             val minPrice = visible.candles.minOf { it.low }
             val maxPrice = visible.candles.maxOf { it.high }
             val range = (maxPrice - minPrice).takeIf { it > 0.0 } ?: max(maxPrice * 0.001, 0.000001)
@@ -117,7 +129,7 @@ internal fun SmcChart(data: SmcChartData) {
         IndicatorPanel(visible.rsi14, fixedMin = 0.0, fixedMax = 100.0, reference = listOf(30.0, 50.0, 70.0), color = Choch)
         Text("ATR 14 · $latestAtr price units", color = Color(0xFF59D6E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
         IndicatorPanel(visible.atr14, fixedMin = null, fixedMax = null, reference = emptyList(), color = Fvg)
-        Text("${visibleCount} of ${data.candles.size} candles · BOS $bosCount · CHOCH $chochCount · FVG $fvgCount", color = Color(0xFF9DB0C7), fontSize = 11.sp)
+        Text("Candles ${windowStart + 1}–$windowEnd of ${data.candles.size} · BOS $bosCount · CHOCH $chochCount · FVG $fvgCount", color = Color(0xFF9DB0C7), fontSize = 11.sp)
         Text("Indicators are calculated from supplied candles; historical markers are not entry signals.", color = Color(0xFF9DB0C7), fontSize = 10.sp)
     }
 }
