@@ -189,3 +189,38 @@ def test_walk_forward_reports_excess_dispersion_and_underperformance_streak():
         expected_streak = max(expected_streak, current)
     assert result["longest_consecutive_underperforming_fold_count"] == expected_streak
     assert result["longest_consecutive_underperforming_fold_count"] <= result["fold_count"]
+
+
+
+def test_walk_forward_reports_downside_excess_and_conditional_averages():
+    data = bars(100)
+    # Force varied benchmark-relative outcomes across folds using a flat
+    # strategy and alternating benchmark price paths.
+    for start, closes in (
+        (60, [100.0, 98.0, 96.0, 94.0, 92.0, 90.0, 89.0, 88.0, 87.0, 86.0]),
+        (70, [100.0, 102.0, 104.0, 106.0, 108.0, 110.0, 112.0, 114.0, 116.0, 118.0]),
+        (80, [100.0, 99.0, 98.0, 97.0, 96.0, 95.0, 94.0, 93.0, 92.0, 91.0]),
+        (90, [100.0, 101.0, 102.0, 103.0, 104.0, 105.0, 106.0, 107.0, 108.0, 109.0]),
+    ):
+        for index, close in enumerate(closes, start=start):
+            data[index]["close"] = close
+            data[index]["high"] = max(data[index]["open"], close) + 0.3
+            data[index]["low"] = min(data[index]["open"], close) - 0.3
+
+    result = run_walk_forward(
+        data, lambda history: 0, train_size=60, test_size=10,
+        fee_rate=0.0, slippage_rate=0.0,
+    )
+    excess = [fold["excess_return_vs_buy_hold_pct"] for fold in result["folds"]]
+    expected_downside = (
+        sum(min(value, 0.0) ** 2 for value in excess) / len(excess)
+    ) ** 0.5
+    positive = [value for value in excess if value > 0]
+    negative = [value for value in excess if value < 0]
+    assert result["downside_excess_deviation_pct"] == pytest.approx(expected_downside)
+    assert result["average_positive_excess_return_pct"] == pytest.approx(
+        sum(positive) / len(positive) if positive else 0.0
+    )
+    assert result["average_negative_excess_return_pct"] == pytest.approx(
+        sum(negative) / len(negative) if negative else 0.0
+    )
