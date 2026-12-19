@@ -1,0 +1,122 @@
+package com.aashu.quantuminfinity
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val Navy = Color(0xFF071426)
+private val Panel = Color(0xFF10243D)
+private val Cyan = Color(0xFF59D6E8)
+private val Muted = Color(0xFF9DB0C7)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { QuantumApp() }
+    }
+}
+
+@Composable
+private fun QuantumApp() {
+    val scope = rememberCoroutineScope()
+    var apiStatus by remember { mutableStateOf("जाँच बाकी है") }
+    var portfolio by remember { mutableStateOf("API connect होने पर virtual portfolio दिखेगा।") }
+    var busy by remember { mutableStateOf(false) }
+
+    MaterialTheme {
+        Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("AASHU QUANTUM", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("INFINITY · ANDROID RESEARCH OS", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Research first. Risk always.", color = Muted, fontSize = 14.sp)
+
+                InfoCard("SYSTEM MODE", "PAPER ONLY", "Real-money orders बंद हैं।")
+                InfoCard("API CONNECTION", apiStatus, "Local Python dashboard API · 127.0.0.1:8000")
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        enabled = !busy,
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                apiStatus = withContext(Dispatchers.IO) { QuantumApi.health() }
+                                busy = false
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (busy) "जाँच..." else "API जाँचें") }
+                    OutlinedButton(
+                        enabled = !busy,
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                portfolio = withContext(Dispatchers.IO) { QuantumApi.portfolio() }
+                                busy = false
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Portfolio") }
+                }
+
+                InfoCard("VIRTUAL PORTFOLIO", "Paper account", portfolio)
+                InfoCard("RESEARCH MODULES", "Indicators · SMC · Agent Council",
+                    "Android UI foundation तैयार है। अगले चरण में research reports और paper controls जोड़ेंगे।")
+                InfoCard("DATA SAFETY", "No live feed connected",
+                    "कोई live price या verified signal fabricate नहीं किया जाता।")
+                Spacer(Modifier.height(8.dp))
+                Text("Educational research only · Profit guarantee नहीं · Live trading disabled",
+                    color = Muted, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoCard(title: String, value: String, detail: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(title, color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(value, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(detail, color = Muted, fontSize = 12.sp)
+        }
+    }
+}
