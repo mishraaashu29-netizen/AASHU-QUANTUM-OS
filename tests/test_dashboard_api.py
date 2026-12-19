@@ -90,3 +90,27 @@ def test_oversized_content_length_is_rejected_before_reading():
                             length_override=MAX_BODY_BYTES + 1)
     assert status == "413 Payload Too Large"
     assert body["error"] == "BODY_TOO_LARGE"
+
+
+
+def test_dashboard_home_and_assets_are_served():
+    def request(path):
+        captured = {}
+        def start_response(status, headers):
+            captured["status"] = status
+            captured["headers"] = dict(headers)
+        body = b"".join(create_app()({
+            "REQUEST_METHOD": "GET", "PATH_INFO": path,
+            "wsgi.input": io.BytesIO(), "CONTENT_LENGTH": "0",
+        }, start_response))
+        return captured, body
+
+    home, html = request("/dashboard")
+    css, stylesheet = request("/assets/dashboard.css")
+    js, script = request("/assets/dashboard.js")
+    assert home["status"] == "200 OK"
+    assert b"AASHU" in html
+    assert home["headers"]["Content-Security-Policy"].startswith("default-src 'self'")
+    assert css["status"] == "200 OK" and b".workspace" in stylesheet
+    assert js["status"] == "200 OK" and b"/api/v1/research" in script
+    assert request("/assets/../../pyproject.toml")[0]["status"] == "404 Not Found"
