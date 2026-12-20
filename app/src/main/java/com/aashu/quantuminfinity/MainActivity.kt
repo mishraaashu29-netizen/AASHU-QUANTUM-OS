@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,7 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -100,6 +103,8 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var streamExchange by remember { mutableStateOf("NSE") }
     var streamToken by remember { mutableStateOf("") }
     var streamReport by remember { mutableStateOf("Angel One से Connect होने के बाद verified instrument token डालें।") }
+    var chartCandles by remember { mutableStateOf<List<MarketCandle>>(emptyList()) }
+    var chartStatus by remember { mutableStateOf("5-minute historical candles लोड करें।") }
     var streamActive by remember { mutableStateOf(false) }
     var researchReport by remember { mutableStateOf("5-minute historical candles से research report तैयार करें।") }
     var multiTimeframeReport by remember { mutableStateOf("5m + 15m + 1h और SMC confluence जाँचें।") }
@@ -341,6 +346,23 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                     ) { Text("Stop") }
                                 }
                                 Text(streamReport, color = Ink, fontSize = 13.sp)
+                                OutlinedButton(
+                                    enabled = !busy && streamToken.isNotBlank(),
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            val result = withContext(Dispatchers.IO) { QuantumApi.angelOneCandles(streamExchange, streamToken, "5m") }
+                                            chartCandles = result.first
+                                            chartStatus = result.second
+                                            busy = false
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("5m Candlestick Chart लोड करें") }
+                                Text(chartStatus, color = Muted, fontSize = 12.sp)
+                                if (chartCandles.isNotEmpty()) {
+                                    CandlestickChart(chartCandles)
+                                }
                                 Button(
                                     enabled = !busy && streamToken.isNotBlank(),
                                     onClick = {
