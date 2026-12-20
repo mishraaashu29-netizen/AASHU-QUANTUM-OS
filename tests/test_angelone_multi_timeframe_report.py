@@ -47,3 +47,13 @@ def test_smc_structure_reports_insufficient_history_safely():
     assert report["structure"] == "UNKNOWN"
     assert report["bos"] is None
     assert report["fvg"] is None
+
+
+def test_multi_timeframe_returns_wait_when_any_frame_is_empty():
+    report = analyze_verified_multi_timeframe({
+        "5m": candles(), "15m": [], "1h": candles(),
+    })
+    assert report["decision"] == "WAIT"
+    assert report["status"] == "INCOMPLETE_TIMEFRAMES"
+    assert report["missing_timeframes"] == ["15m"]
+    assert report["candle_counts"]["15m"] == 0
