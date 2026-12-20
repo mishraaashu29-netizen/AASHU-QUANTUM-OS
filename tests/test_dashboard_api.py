@@ -450,3 +450,54 @@ def test_portfolio_covariance_api_rejects_incomplete_weights():
     })
     assert status == "400 Bad Request"
     assert body["error"] == "INVALID_REQUEST"
+
+
+def test_delta_covariance_aligns_provider_closes_and_calculates_weighted_risk(monkeypatch):
+    from aashu_quantum.api import server
+
+    class FakeDelta:
+        def candles(self, symbol, resolution, start, end, limit):
+            values = [100.0, 110.0, 99.0, 108.9] if symbol == "AAA" else [100.0, 90.0, 99.0, 89.1]
+            return {"candles": [
+                {"timestamp": 1_700_000_000 + i * 86400, "close": value}
+                for i, value in enumerate(values)
+            ]}
+
+    monkeypatch.setattr(server, "PUBLIC_DELTA", FakeDelta())
+    status, body = call_app("POST", "/api/v1/risk/delta-covariance", {
+        "symbols": ["AAA", "BBB"], "weights": {"AAA": 0.5, "BBB": 0.5}
+    })
+    assert status == "200 OK"
+    assert body["status"] == "OK"
+    assert body["aligned_candles"] == 4
+    assert body["correlation"]["AAA"]["BBB"] == -1.0
+    assert body["live_verified"] is False
+    assert body["live_orders_enabled"] is False
+
+
+def test_delta_covariance_rejects_weight_symbol_mismatch():
+    status, body = call_app("POST", "/api/v1/risk/delta-covariance", {
+        "symbols": ["AAA", "BBB"], "weights": {"AAA": 1.0}
+    })
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
+
+
+def test_delta_covariance_returns_insufficient_when_no_common_candles(monkeypatch):
+    from aashu_quantum.api import server
+
+    class NoOverlapDelta:
+        def candles(self, symbol, resolution, start, end, limit):
+            offset = 0 if symbol == "AAA" else 1000
+            return {"candles": [
+                {"timestamp": 1_700_000_000 + offset + i * 86400, "close": 100.0 + i}
+                for i in range(4)
+            ]}
+
+    monkeypatch.setattr(server, "PUBLIC_DELTA", NoOverlapDelta())
+    status, body = call_app("POST", "/api/v1/risk/delta-covariance", {
+        "symbols": ["AAA", "BBB"], "weights": {"AAA": 0.5, "BBB": 0.5}
+    })
+    assert status == "200 OK"
+    assert body["status"] == "INSUFFICIENT_ALIGNED_HISTORY"
+    assert body["aligned_candles"] == 0
