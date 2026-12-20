@@ -104,6 +104,8 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var deltaSymbol by remember { mutableStateOf("BTCUSD") }
     var deltaStatus by remember { mutableStateOf("Status check karne ke liye button dabayein.") }
     var deltaTickerReport by remember { mutableStateOf("Price load karne ke liye Refresh Price dabayein.") }
+    var correlationSymbols by remember { mutableStateOf("BTCUSD,ETHUSD,SOLUSD") }
+    var deltaCorrelationReport by remember { mutableStateOf("Daily correlation calculate karne ke liye Analyze dabayein.") }
     var streamExchange by remember { mutableStateOf("NSE") }
     var streamToken by remember { mutableStateOf("") }
     var streamReport by remember { mutableStateOf("Angel One connect hone ke baad verified instrument token enter karein.") }
@@ -356,6 +358,39 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                 Text(chartStatus, color = Muted, fontSize = 12.sp)
                                 CandlestickChart(chartCandles)
                                 Text("Delta Exchange public historical OHLC candles · Live orders disabled", color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("CROSS-ASSET CORRELATION", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Delta Exchange · Daily candles", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                OutlinedTextField(
+                                    value = correlationSymbols,
+                                    onValueChange = { correlationSymbols = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == ',' || ch == '-' }.take(120) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Symbols (comma separated)") },
+                                    placeholder = { Text("BTCUSD,ETHUSD,SOLUSD") }
+                                )
+                                Button(
+                                    enabled = !busy,
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            deltaCorrelationReport = withContext(Dispatchers.IO) {
+                                                QuantumApi.deltaCorrelation(correlationSymbols)
+                                            }
+                                            busy = false
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (busy) "Analyzing..." else "Analyze Correlation") }
+                                Text(deltaCorrelationReport, color = Ink, fontSize = 12.sp)
+                                Text("7/14/30/60/90 day Pearson matrix · timestamps aligned · research only. Data kam ya mismatch ho to result block hoga.", color = Muted, fontSize = 11.sp)
                             }
                         }
 Text(
