@@ -230,8 +230,16 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                 limit = payload.get("limit", 100)
                 if isinstance(limit, bool) or not isinstance(limit, int) or not 91 <= limit <= 500:
                     raise ValueError("limit must be between 91 and 500 daily candles")
-                start = payload.get("start")
                 end = payload.get("end")
+                if end is None:
+                    end = int(datetime.now(ZoneInfo("UTC")).timestamp())
+                start = payload.get("start")
+                if start is None:
+                    start = end - 90 * 24 * 60 * 60
+                if isinstance(start, bool) or not isinstance(start, int) or isinstance(end, bool) or not isinstance(end, int):
+                    raise ValueError("start and end must be Unix timestamps in seconds")
+                if start <= 0 or end <= start or end - start > 90 * 24 * 60 * 60:
+                    raise ValueError("Delta correlation time range must be positive and no longer than 90 days")
                 candle_sets = {}
                 for symbol in normalized:
                     market = PUBLIC_DELTA.candles(symbol=symbol, resolution=resolution,
