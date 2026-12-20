@@ -265,40 +265,64 @@ private fun QuantumApp(openResearch: Boolean = false) {
                         Text("NIFTY · BANK NIFTY · STOCKS · CRYPTO · GOLD · FOREX", color = Muted, fontSize = 11.sp)
                     }
                     "RESEARCH" -> {
-                        Text("मार्केट जाँच", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text("कैंडल डेटा JSON में डालें। ऐप उसी डेटा का विश्लेषण करेगा; यह लाइव प्राइस नहीं है।", color = Muted, fontSize = 13.sp)
-                        OutlinedTextField(
-                            value = candleJson,
-                            onValueChange = { candleJson = it },
+                        Text("AI मार्केट रिसर्च", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("Angel One से verified market candles लेकर analysis करें।", color = Muted, fontSize = 13.sp)
+                        Card(
                             modifier = Modifier.fillMaxWidth(),
-                            minLines = 5,
-                            maxLines = 10,
-                            label = { Text("कैंडल डेटा") },
-                            placeholder = { Text("""{"candles":[...]}""") }
-                        )
-                        Button(
-                            enabled = !busy && candleJson.isNotBlank(),
-                            onClick = {
-                                busy = true
-                                scope.launch {
-                                    val response = withContext(Dispatchers.IO) { QuantumApi.research(candleJson) }
-                                    researchResult = response
-                                    chartData = SmcChartData.fromResearch(candleJson, response)
-                                    busy = false
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(if (busy) "जाँच हो रही है..." else "जाँच शुरू करें") }
-                        InfoCard("रिपोर्ट", "Analysis Result", researchResult)
-                        chartData?.let { data ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(containerColor = Panel)
-                            ) {
-                                Column(modifier = Modifier.padding(16.dp)) { SmcChart(data) }
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("MARKET", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = streamExchange,
+                                    onValueChange = { streamExchange = it.uppercase().filter { ch -> ch.isLetter() }.take(3) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Exchange (NSE / NFO / BSE / MCX)") }
+                                )
+                                OutlinedTextField(
+                                    value = streamToken,
+                                    onValueChange = { streamToken = it.filter { ch -> ch.isDigit() }.take(20) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Instrument Token") },
+                                    placeholder = { Text("Angel One instrument master से verify करें") }
+                                )
+                                Button(
+                                    enabled = !busy && streamToken.isNotBlank(),
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            researchReport = withContext(Dispatchers.IO) {
+                                                QuantumApi.angelOneResearch(streamExchange, streamToken, "5m")
+                                            }
+                                            busy = false
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (busy) "Analysis चल रहा है..." else "5 मिनट का AI Analysis") }
+                                Text(researchReport, color = Ink, fontSize = 13.sp)
+                                OutlinedButton(
+                                    enabled = !busy && streamToken.isNotBlank(),
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            multiTimeframeReport = withContext(Dispatchers.IO) {
+                                                QuantumApi.angelOneMultiTimeframeResearch(streamExchange, streamToken)
+                                            }
+                                            busy = false
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Multi-Timeframe + SMC Analysis") }
+                                Text(multiTimeframeReport, color = Ink, fontSize = 13.sp)
                             }
                         }
+                        Text(
+                            "डेटा उपलब्ध न होने, timeframe में मतभेद होने या SMC structure अधूरा होने पर WAIT दिखेगा। यह research है, guaranteed signal नहीं।",
+                            color = Muted, fontSize = 12.sp
+                        )
                     }
                     else -> {
                         Text("मेरा Paper Account", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
