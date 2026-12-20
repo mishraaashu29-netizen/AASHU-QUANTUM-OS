@@ -4,6 +4,10 @@ import org.json.JSONObject
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 internal object QuantumApi {
     private const val BASE_URL = "http://localhost:8000"
@@ -311,6 +315,71 @@ internal object QuantumApi {
         }
     }
 
+
+    fun angelOneResearch(exchange: String, token: String, timeframe: String = "5m"): String {
+        val cleanExchange = exchange.trim().uppercase()
+        val cleanToken = token.trim()
+        if (cleanExchange !in setOf("NSE", "NFO", "BSE", "BFO", "MCX") ||
+            cleanToken.isEmpty() || cleanToken.length > 20 || !cleanToken.all { it.isDigit() }) {
+            return "Exchange या instrument token सही नहीं है।"
+        }
+        val supported = setOf("1m", "3m", "5m", "10m", "15m", "30m", "1h", "1d")
+        if (timeframe !in supported) return "Timeframe सही नहीं है।"
+        val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+        val end = Calendar.getInstance()
+        val start = end.clone() as Calendar
+        start.add(Calendar.DAY_OF_YEAR, -5)
+        val payload = JSONObject()
+            .put("exchange", cleanExchange)
+            .put("symboltoken", cleanToken)
+            .put("timeframe", timeframe)
+            .put("fromdate", formatter.format(Date(start.timeInMillis)))
+            .put("todate", formatter.format(Date(end.timeInMillis)))
+        return post("/api/v1/providers/angelone/research", payload) { json ->
+            val reasons = json.optJSONArray("reasons")
+            val reasonText = if (reasons == null) "डेटा पर्याप्त नहीं।" else
+                (0 until reasons.length()).joinToString("\n") { "• " + reasons.optString(it) }
+            val decision = json.optString("decision", "WAIT")
+            val status = json.optString("status", "UNKNOWN")
+            val data = json.optJSONObject("market_data")
+            val price = json.opt("price")
+            val ema20 = json.opt("ema20")
+            val ema50 = json.opt("ema50")
+            val vwap = json.opt("vwap")
+            val support = json.opt("support_20_candles")
+            val resistance = json.opt("resistance_20_candles")
+            "AI RESEARCH · $decision\n" +
+                json.optString("headline", "रिपोर्ट उपलब्ध नहीं") + "\n" +
+                "Status: $status · Candles: ${data?.optInt("candle_count", json.optInt("candle_count")) ?: json.optInt("candle_count")}\n" +
+                "Price: $price · EMA20: $ema20 · EMA50: $ema50\n" +
+                "VWAP: $vwap\nSupport: $support · Resistance: $resistance\n" +
+                "$reasonText\nHistorical data only · No orders · कोई guaranteed signal नहीं।"
+        }
+    }
+
+    fun angelOneMultiTimeframeResearch(exchange: String, token: String): String {
+        val cleanExchange = exchange.trim().uppercase()
+        val cleanToken = token.trim()
+        if (cleanExchange !in setOf("NSE", "NFO", "BSE", "BFO", "MCX") ||
+            cleanToken.isEmpty() || cleanToken.length > 20 || !cleanToken.all { it.isDigit() }) {
+            return "Exchange या instrument token सही नहीं है।"
+        }
+        return post("/api/v1/providers/angelone/multi-timeframe-research",
+            JSONObject().put("exchange", cleanExchange).put("symboltoken", cleanToken)) { json ->
+            val frames = json.optJSONObject("timeframes")
+            val smc = json.optJSONObject("smc_15m")
+            val frameText = listOf("5m", "15m", "1h").joinToString("\n") { frame ->
+                val item = frames?.optJSONObject(frame)
+                "$frame: ${item?.optString("decision", "NO DATA")} · candles ${item?.optInt("candle_count", 0) ?: 0}"
+            }
+            "AI MULTI-TIMEFRAME · ${json.optString("decision", "WAIT")}\n" +
+                json.optString("headline", "रिपोर्ट उपलब्ध नहीं") + "\n" +
+                "$frameText\n" +
+                "SMC 15m: ${smc?.optString("structure", "UNKNOWN")} · BOS: ${smc?.optString("bos", "नहीं") ?: "नहीं"} · CHOCH: ${smc?.optString("choch", "नहीं") ?: "नहीं"}\n" +
+                "FVG: ${smc?.optJSONObject("fvg")?.optString("type", "नहीं") ?: "नहीं"}\n" +
+                "Entry/SL/Targets नहीं बनाए गए · Historical data · No orders."
+        }
+    }
 
     fun angelOneStreamStart(exchange: String, token: String): String {
         val cleanExchange = exchange.trim().uppercase()

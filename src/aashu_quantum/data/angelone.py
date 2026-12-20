@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ipaddress
+from datetime import datetime
 import json
 import re
 import time
@@ -12,6 +13,8 @@ from urllib.request import Request, urlopen
 BASE_URL = "https://apiconnect.angelone.in"
 LOGIN_PATH = "/rest/auth/angelbroking/user/v1/loginByPassword"
 QUOTE_PATH = "/rest/secure/angelbroking/market/v1/quote/"
+CANDLE_PATH = "/rest/secure/angelbroking/historical/v1/getCandleData"
+CANDLE_INTERVALS = {"1m": ("ONE_MINUTE", 30), "3m": ("THREE_MINUTE", 60), "5m": ("FIVE_MINUTE", 100), "10m": ("TEN_MINUTE", 100), "15m": ("FIFTEEN_MINUTE", 200), "30m": ("THIRTY_MINUTE", 200), "1h": ("ONE_HOUR", 400), "1d": ("ONE_DAY", 2000)}
 ALLOWED_MODES = {"LTP", "OHLC", "FULL"}
 MAX_TOKENS = 50
 
@@ -154,6 +157,67 @@ class AngelOneSmartAPI:
             "provider": "ANGEL_ONE_SMARTAPI", "mode": mode,
             "received_at_epoch": time.time(), "live_verified": True,
             "data": result.get("data"),
+        }
+
+
+    def historical_candles(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Fetch authenticated historical OHLCV candles; never labels history as real-time."""
+        if not self.connected or not self._session:
+            raise AngelOneError("Connect Angel One first")
+        exchange = payload.get("exchange")
+        token = payload.get("symboltoken")
+        timeframe = payload.get("timeframe")
+        fromdate = payload.get("fromdate")
+        todate = payload.get("todate")
+        if exchange not in {"NSE", "NFO", "BSE", "BFO", "MCX"}:
+            raise AngelOneError("Unsupported exchange")
+        if not isinstance(token, str) or not re.fullmatch(r"\d{1,20}", token):
+            raise AngelOneError("symboltoken must be a numeric instrument token")
+        if timeframe not in CANDLE_INTERVALS:
+            raise AngelOneError("Unsupported timeframe")
+        if not isinstance(fromdate, str) or not isinstance(todate, str):
+            raise AngelOneError("fromdate and todate must use YYYY-MM-DD HH:MM")
+        try:
+            start = datetime.strptime(fromdate, "%Y-%m-%d %H:%M")
+            end = datetime.strptime(todate, "%Y-%m-%d %H:%M")
+        except ValueError as exc:
+            raise AngelOneError("fromdate and todate must use YYYY-MM-DD HH:MM") from exc
+        if start >= end:
+            raise AngelOneError("fromdate must be earlier than todate")
+        interval, max_days = CANDLE_INTERVALS[timeframe]
+        if (end - start).days > max_days:
+            raise AngelOneError(f"{timeframe} request exceeds Angel One limit of {max_days} days")
+        s = self._session
+        headers = {
+            "Authorization": f"Bearer {s['jwt']}", "X-PrivateKey": s["api_key"],
+            "X-UserType": "USER", "X-SourceID": "WEB",
+            "X-ClientLocalIP": s["local_ip"], "X-ClientPublicIP": s["public_ip"],
+            "X-MACAddress": s["mac"],
+        }
+        result = self._post(CANDLE_PATH, {
+            "exchange": exchange, "symboltoken": token, "interval": interval,
+            "fromdate": fromdate, "todate": todate,
+        }, headers, self._opener)
+        raw = result.get("data")
+        if not isinstance(raw, list):
+            raise AngelOneError("Angel One candle response has no data array")
+        candles = []
+        for index, item in enumerate(raw):
+            if not isinstance(item, list) or len(item) != 6:
+                raise AngelOneError(f"Angel One candle {index} has an invalid shape")
+            stamp, opn, high, low, close, volume = item
+            candles.append({
+                "timestamp": stamp, "open": opn, "high": high,
+                "low": low, "close": close, "volume": volume,
+            })
+        from aashu_quantum.data.quality import validate_candles
+        checked = validate_candles(candles)["candles"] if candles else []
+        return {
+            "provider": "ANGEL_ONE_SMARTAPI", "exchange": exchange,
+            "symboltoken": token, "timeframe": timeframe,
+            "data_kind": "AUTHENTICATED_HISTORICAL_OHLCV",
+            "live_verified": False, "live_orders_enabled": False,
+            "candle_count": len(checked), "candles": checked,
         }
 
 

@@ -7,7 +7,7 @@ from aashu_quantum.data.angelone_stream_client import AngelOneLTPStream
 
 
 def ltp_packet(token="26000", ltp_raw=2512345):
-    token_bytes = token.encode("ascii").ljust(25, b"\\x00")
+    token_bytes = token.encode("ascii").ljust(25, b"\x00")
     return (
         bytes([1, 1]) + token_bytes
         + struct.pack("<q", 7)
