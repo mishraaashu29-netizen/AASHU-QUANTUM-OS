@@ -338,7 +338,7 @@ internal object QuantumApi {
         return post("/api/v1/providers/angelone/research", payload) { json ->
             val reasons = json.optJSONArray("reasons")
             val reasonText = if (reasons == null) "डेटा पर्याप्त नहीं।" else
-                (0 until reasons.length()).joinToString("\\n") { "• " + reasons.optString(it) }
+                (0 until reasons.length()).joinToString("\n") { "• " + reasons.optString(it) }
             val decision = json.optString("decision", "WAIT")
             val status = json.optString("status", "UNKNOWN")
             val data = json.optJSONObject("market_data")
@@ -348,12 +348,12 @@ internal object QuantumApi {
             val vwap = json.opt("vwap")
             val support = json.opt("support_20_candles")
             val resistance = json.opt("resistance_20_candles")
-            "AI RESEARCH · $decision\\n" +
-                json.optString("headline", "रिपोर्ट उपलब्ध नहीं") + "\\n" +
-                "Status: $status · Candles: ${data?.optInt("candle_count", json.optInt("candle_count")) ?: json.optInt("candle_count")}\\n" +
-                "Price: $price · EMA20: $ema20 · EMA50: $ema50\\n" +
-                "VWAP: $vwap\\nSupport: $support · Resistance: $resistance\\n" +
-                "$reasonText\\nHistorical data only · No orders · कोई guaranteed signal नहीं।"
+            "AI RESEARCH · $decision\n" +
+                json.optString("headline", "रिपोर्ट उपलब्ध नहीं") + "\n" +
+                "Status: $status · Candles: ${data?.optInt("candle_count", json.optInt("candle_count")) ?: json.optInt("candle_count")}\n" +
+                "Price: $price · EMA20: $ema20 · EMA50: $ema50\n" +
+                "VWAP: $vwap\nSupport: $support · Resistance: $resistance\n" +
+                "$reasonText\nHistorical data only · No orders · कोई guaranteed signal नहीं।"
         }
     }
 
