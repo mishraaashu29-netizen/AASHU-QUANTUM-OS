@@ -357,6 +357,30 @@ internal object QuantumApi {
         }
     }
 
+    fun angelOneMultiTimeframeResearch(exchange: String, token: String): String {
+        val cleanExchange = exchange.trim().uppercase()
+        val cleanToken = token.trim()
+        if (cleanExchange !in setOf("NSE", "NFO", "BSE", "BFO", "MCX") ||
+            cleanToken.isEmpty() || cleanToken.length > 20 || !cleanToken.all { it.isDigit() }) {
+            return "Exchange या instrument token सही नहीं है।"
+        }
+        return post("/api/v1/providers/angelone/multi-timeframe-research",
+            JSONObject().put("exchange", cleanExchange).put("symboltoken", cleanToken)) { json ->
+            val frames = json.optJSONObject("timeframes")
+            val smc = json.optJSONObject("smc_15m")
+            val frameText = listOf("5m", "15m", "1h").joinToString("\n") { frame ->
+                val item = frames?.optJSONObject(frame)
+                "$frame: ${item?.optString("decision", "NO DATA")} · candles ${item?.optInt("candle_count", 0) ?: 0}"
+            }
+            "AI MULTI-TIMEFRAME · ${json.optString("decision", "WAIT")}\n" +
+                json.optString("headline", "रिपोर्ट उपलब्ध नहीं") + "\n" +
+                "$frameText\n" +
+                "SMC 15m: ${smc?.optString("structure", "UNKNOWN")} · BOS: ${smc?.optString("bos", "नहीं") ?: "नहीं"} · CHOCH: ${smc?.optString("choch", "नहीं") ?: "नहीं"}\n" +
+                "FVG: ${smc?.optJSONObject("fvg")?.optString("type", "नहीं") ?: "नहीं"}\n" +
+                "Entry/SL/Targets नहीं बनाए गए · Historical data · No orders."
+        }
+    }
+
     fun angelOneStreamStart(exchange: String, token: String): String {
         val cleanExchange = exchange.trim().uppercase()
         val cleanToken = token.trim()
