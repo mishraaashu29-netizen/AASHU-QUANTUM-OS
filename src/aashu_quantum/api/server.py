@@ -92,7 +92,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/providers/delta/candles", "/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/risk/correlation", "/api/v1/backtest/walk-forward"}
+        allowed_post = {"/api/v1/providers/delta/candles", "/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/risk/correlation", "/api/v1/risk/delta-correlation", "/api/v1/backtest/walk-forward"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -212,6 +212,59 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                     prices, windows=payload.get("windows", [7, 14, 30, 60, 90]),
                     periods_per_day=payload.get("periods_per_day", 1),
                 ))
+            if path == "/api/v1/risk/delta-correlation":
+                symbols = payload.get("symbols")
+                if not isinstance(symbols, list) or not 2 <= len(symbols) <= 10:
+                    raise ValueError("symbols must contain between 2 and 10 Delta product symbols")
+                normalized = []
+                for symbol in symbols:
+                    if not isinstance(symbol, str):
+                        raise ValueError("each symbol must be a string")
+                    item = symbol.strip().upper()
+                    if not item or item in normalized:
+                        raise ValueError("symbols must be non-empty and unique")
+                    normalized.append(item)
+                resolution = payload.get("resolution", "1d")
+                if resolution != "1d":
+                    raise ValueError("Delta correlation currently requires 1d candles for reliable 7-90 day windows")
+                limit = payload.get("limit", 100)
+                if isinstance(limit, bool) or not isinstance(limit, int) or not 91 <= limit <= 500:
+                    raise ValueError("limit must be between 91 and 500 daily candles")
+                start = payload.get("start")
+                end = payload.get("end")
+                candle_sets = {}
+                for symbol in normalized:
+                    market = PUBLIC_DELTA.candles(symbol=symbol, resolution=resolution,
+                                                  start=start, end=end, limit=limit)
+                    candle_sets[symbol] = market.get("candles", [])
+                timestamp_maps = {
+                    symbol: {int(candle["timestamp"]): float(candle["close"]) for candle in rows}
+                    for symbol, rows in candle_sets.items()
+                }
+                common = sorted(set.intersection(*(set(values) for values in timestamp_maps.values())))
+                if len(common) < 3:
+                    return _response(start_response, "200 OK", {
+                        "status": "INSUFFICIENT_ALIGNED_HISTORY", "symbols": normalized,
+                        "aligned_candles": len(common), "required_minimum": 3,
+                        "data_kind": "DELTA_PUBLIC_HISTORICAL_CANDLES",
+                        "live_verified": False, "live_orders_enabled": False,
+                        "warning": "Symbols do not have enough common daily candle timestamps; no correlation was fabricated.",
+                    })
+                prices = {symbol: [timestamp_maps[symbol][stamp] for stamp in common]
+                          for symbol in normalized}
+                analysis = analyze_correlation(
+                    prices, windows=payload.get("windows", [7, 14, 30, 60, 90]),
+                    periods_per_day=1,
+                )
+                analysis.update({
+                    "status": "OK", "provider": "DELTA_EXCHANGE_INDIA",
+                    "resolution": resolution, "aligned_candles": len(common),
+                    "first_aligned_timestamp": common[0], "last_aligned_timestamp": common[-1],
+                    "data_kind": "DELTA_PUBLIC_ALIGNED_DAILY_CLOSES",
+                    "live_verified": True, "live_orders_enabled": False,
+                    "warning": "Historical daily correlation only. It is not a trade signal or guaranteed hedge; live orders remain disabled.",
+                })
+                return _response(start_response, "200 OK", analysis)
             if path == "/api/v1/risk/portfolio-assessment":
                 positions = payload.get("positions")
                 if not isinstance(positions, list):
