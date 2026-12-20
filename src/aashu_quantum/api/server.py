@@ -137,12 +137,22 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                 for timeframe, days in windows.items():
                     end = now
                     start = now - timedelta(days=days)
-                    market = SESSION.historical_candles({
-                        "exchange": exchange, "symboltoken": token,
-                        "timeframe": timeframe,
-                        "fromdate": start.strftime("%Y-%m-%d %H:%M"),
-                        "todate": end.strftime("%Y-%m-%d %H:%M"),
-                    })
+                    try:
+                        market = SESSION.historical_candles({
+                            "exchange": exchange, "symboltoken": token,
+                            "timeframe": timeframe,
+                            "fromdate": start.strftime("%Y-%m-%d %H:%M"),
+                            "todate": end.strftime("%Y-%m-%d %H:%M"),
+                        })
+                    except AngelOneError:
+                        frames[timeframe] = []
+                        provenance[timeframe] = {
+                            "provider": "ANGEL_ONE_SMARTAPI",
+                            "data_kind": "UNAVAILABLE",
+                            "live_verified": False,
+                            "candle_count": 0,
+                        }
+                        continue
                     frames[timeframe] = market["candles"]
                     provenance[timeframe] = {
                         "provider": market["provider"],
