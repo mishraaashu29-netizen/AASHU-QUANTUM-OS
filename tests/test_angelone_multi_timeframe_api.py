@@ -18,11 +18,11 @@ def call(app, path, payload):
     return status["value"], json.loads(result)
 
 
-def candle_rows(count=65):
+def candle_rows(count=65, trend=0.2):
     start = datetime(2026, 12, 1, 9, 15, tzinfo=timezone(timedelta(hours=5, minutes=30)))
     rows = []
     for i in range(count):
-        close = 100 + i * 0.2 + (i % 6) * 0.3
+        close = 100 + i * trend + (i % 6) * 0.3
         rows.append({
             "timestamp": (start + timedelta(minutes=i * 5)).isoformat(),
             "open": close - .1, "high": close + .8,
@@ -40,7 +40,7 @@ def test_verified_multi_timeframe_endpoint_fetches_all_three_frames(monkeypatch)
             "data_kind": "AUTHENTICATED_HISTORICAL_OHLCV",
             "live_verified": False,
             "candle_count": 65,
-            "candles": candle_rows(),
+            "candles": candle_rows(trend=-0.2 if payload["timeframe"] == "1h" else 0.2),
         }
     monkeypatch.setattr(server.SESSION, "historical_candles", fake_candles)
     app = server.create_app(":memory:")
