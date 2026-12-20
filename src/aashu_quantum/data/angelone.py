@@ -171,7 +171,7 @@ class AngelOneSmartAPI:
         todate = payload.get("todate")
         if exchange not in {"NSE", "NFO", "BSE", "BFO", "MCX"}:
             raise AngelOneError("Unsupported exchange")
-        if not isinstance(token, str) or not re.fullmatch(r"\\d{1,20}", token):
+        if not isinstance(token, str) or not re.fullmatch(r"\d{1,20}", token):
             raise AngelOneError("symboltoken must be a numeric instrument token")
         if timeframe not in CANDLE_INTERVALS:
             raise AngelOneError("Unsupported timeframe")
