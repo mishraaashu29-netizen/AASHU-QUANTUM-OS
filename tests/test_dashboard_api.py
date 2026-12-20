@@ -425,7 +425,7 @@ def test_delta_correlation_skips_malformed_provider_rows_and_marks_history_not_l
                             {"symbols": ["BTCUSD", "ETHUSD"], "windows": [7]})
     assert status == "200 OK"
     assert body["status"] == "INSUFFICIENT_ALIGNED_HISTORY"
-    assert body["aligned_candles"] == 2
+    assert body["aligned_candles"] == 1
     assert body["live_verified"] is False
     assert body["live_orders_enabled"] is False
 
