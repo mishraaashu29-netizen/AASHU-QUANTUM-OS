@@ -292,6 +292,75 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                     "warning": "Historical daily correlation only. It is not a trade signal or guaranteed hedge; live orders remain disabled.",
                 })
                 return _response(start_response, "200 OK", analysis)
+            if path == "/api/v1/risk/delta-covariance":
+                symbols = payload.get("symbols")
+                weights = payload.get("weights")
+                if not isinstance(symbols, list) or not 2 <= len(symbols) <= 10:
+                    raise ValueError("symbols must contain between 2 and 10 Delta product symbols")
+                if not isinstance(weights, dict):
+                    raise ValueError("weights must be an object keyed by symbol")
+                normalized = []
+                for symbol in symbols:
+                    if not isinstance(symbol, str):
+                        raise ValueError("each symbol must be a string")
+                    item = symbol.strip().upper()
+                    if not item or item in normalized:
+                        raise ValueError("symbols must be non-empty and unique")
+                    normalized.append(item)
+                if set(weights) != set(normalized):
+                    raise ValueError("weights must contain exactly the requested symbols")
+                limit = payload.get("limit", 100)
+                if isinstance(limit, bool) or not isinstance(limit, int) or not 91 <= limit <= 500:
+                    raise ValueError("limit must be between 91 and 500 daily candles")
+                end = payload.get("end")
+                if end is None:
+                    end = int(datetime.now(ZoneInfo("UTC")).timestamp())
+                start = payload.get("start")
+                if start is None:
+                    start = end - 90 * 24 * 60 * 60
+                if isinstance(start, bool) or not isinstance(start, int) or isinstance(end, bool) or not isinstance(end, int):
+                    raise ValueError("start and end must be Unix timestamps in seconds")
+                if start <= 0 or end <= start or end - start > 90 * 24 * 60 * 60:
+                    raise ValueError("Delta covariance time range must be positive and no longer than 90 days")
+                timestamp_maps = {}
+                for symbol in normalized:
+                    market = PUBLIC_DELTA.candles(symbol=symbol, resolution="1d",
+                                                  start=start, end=end, limit=limit)
+                    rows = market.get("candles", []) if isinstance(market, dict) else []
+                    clean_rows = {}
+                    if isinstance(rows, list):
+                        for candle in rows:
+                            if not isinstance(candle, dict):
+                                continue
+                            try:
+                                stamp, close = candle.get("timestamp"), candle.get("close")
+                                if isinstance(stamp, bool) or isinstance(close, bool):
+                                    continue
+                                stamp, close = int(stamp), float(close)
+                                if stamp > 0 and close > 0 and close < float("inf"):
+                                    clean_rows[stamp] = close
+                            except (TypeError, ValueError, OverflowError):
+                                continue
+                    timestamp_maps[symbol] = clean_rows
+                common = sorted(set.intersection(*(set(values) for values in timestamp_maps.values())))
+                if len(common) < 3:
+                    return _response(start_response, "200 OK", {
+                        "status": "INSUFFICIENT_ALIGNED_HISTORY", "symbols": normalized,
+                        "aligned_candles": len(common), "required_minimum": 3,
+                        "data_kind": "DELTA_PUBLIC_HISTORICAL_CANDLES",
+                        "live_verified": False, "live_orders_enabled": False,
+                        "warning": "Insufficient common timestamps; portfolio covariance not calculated.",
+                    })
+                prices = {symbol: [timestamp_maps[symbol][stamp] for stamp in common]
+                          for symbol in normalized}
+                result = assess_portfolio_covariance(prices, weights)
+                result.update({
+                    "provider": "DELTA_EXCHANGE_INDIA", "resolution": "1d",
+                    "aligned_candles": len(common),
+                    "first_aligned_timestamp": common[0], "last_aligned_timestamp": common[-1],
+                    "data_kind": "DELTA_PUBLIC_ALIGNED_DAILY_CLOSES",
+                })
+                return _response(start_response, "200 OK", result)
             if path == "/api/v1/risk/portfolio-assessment":
                 positions = payload.get("positions")
                 if not isinstance(positions, list):
