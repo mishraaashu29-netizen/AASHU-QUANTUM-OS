@@ -181,7 +181,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             label = { Text("Trading app package name") },
-                            placeholder = { Text("उदाहरण: com.example.trading") }
+                            placeholder = { Text("Example: com.example.trading") }
                         )
                         Button(onClick = {
                             context.getSharedPreferences(TradingAppWatchService.PREFS, android.content.Context.MODE_PRIVATE)
@@ -437,7 +437,7 @@ Text(
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text(if (busy) "Loading..." else "Account Refresh करें") }
+                        ) { Text(if (busy) "Loading..." else "Refresh Account") }
                         Text("Total P&L dekhne ke liye har open position ka current price enter karein.", color = Muted, fontSize = 13.sp)
                         if (!positionsLoaded) {
                             Text(
