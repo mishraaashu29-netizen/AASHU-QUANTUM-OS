@@ -99,6 +99,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var streamToken by remember { mutableStateOf("") }
     var streamReport by remember { mutableStateOf("Angel One से Connect होने के बाद verified instrument token डालें।") }
     var researchReport by remember { mutableStateOf("5-minute historical candles से research report तैयार करें।") }
+    var multiTimeframeReport by remember { mutableStateOf("5m + 15m + 1h और SMC confluence जाँचें।") }
     var apiStatus by remember { mutableStateOf("अभी जाँच नहीं हुई") }
     var engineEnabled by remember { mutableStateOf(false) }
     var portfolio by remember { mutableStateOf("Portfolio देखने के लिए Refresh दबाएँ।") }
@@ -276,6 +277,20 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("AI Research Report · 5m") }
                                 Text(researchReport, color = Ink, fontSize = 13.sp)
+                                OutlinedButton(
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            multiTimeframeReport = withContext(Dispatchers.IO) {
+                                                QuantumApi.angelOneMultiTimeframeResearch(streamExchange, streamToken)
+                                            }
+                                            busy = false
+                                        }
+                                    },
+                                    enabled = !busy && streamToken.isNotBlank(),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Multi-Timeframe + SMC Analysis") }
+                                Text(multiTimeframeReport, color = Ink, fontSize = 13.sp)
                                 Text(
                                     "पहले Setup में Angel One Connect करें। Token official instrument master से verify करें। केवल fresh binary LTP tick दिखेगा; कोई order नहीं भेजा जाता। Historical report अलग से 5-minute candles पर बनेगी।",
                                     color = Muted, fontSize = 11.sp
