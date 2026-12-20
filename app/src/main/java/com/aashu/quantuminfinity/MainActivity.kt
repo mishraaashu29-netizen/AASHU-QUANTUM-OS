@@ -101,6 +101,9 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var angelPublicIp by remember { mutableStateOf("") }
     var angelMac by remember { mutableStateOf("") }
     var angelStatus by remember { mutableStateOf("स्थिति जाँचने के लिए Refresh दबाएँ।") }
+    var deltaSymbol by remember { mutableStateOf("BTCUSD") }
+    var deltaStatus by remember { mutableStateOf("Status जाँचने के लिए बटन दबाएँ।") }
+    var deltaTickerReport by remember { mutableStateOf("Price लोड करने के लिए Refresh Price दबाएँ।") }
     var streamExchange by remember { mutableStateOf("NSE") }
     var streamToken by remember { mutableStateOf("") }
     var streamReport by remember { mutableStateOf("Angel One से Connect होने के बाद verified instrument token डालें।") }
@@ -154,29 +157,19 @@ private fun QuantumApp(openResearch: Boolean = false) {
 
                 when (tab) {
                     "SETUP" -> {
-                        Text("Angel One Connection", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text("SmartAPI credentials केवल request के समय भेजे जाते हैं; ऐप उन्हें save नहीं करता।", color = Muted, fontSize = 12.sp)
-                        OutlinedTextField(value = angelApiKey, onValueChange = { angelApiKey = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("SmartAPI API Key") })
-                        OutlinedTextField(value = angelClientCode, onValueChange = { angelClientCode = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Angel One Client Code") })
-                        OutlinedTextField(value = angelPin, onValueChange = { angelPin = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("Angel One PIN") })
-                        OutlinedTextField(value = angelTotp, onValueChange = { angelTotp = it.filter { ch -> ch.isDigit() }.take(6) }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("Authenticator TOTP (6 digits)") })
-                        OutlinedTextField(value = angelLocalIp, onValueChange = { angelLocalIp = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("API device local IP") })
-                        OutlinedTextField(value = angelPublicIp, onValueChange = { angelPublicIp = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("API device public IP") })
-                        OutlinedTextField(value = angelMac, onValueChange = { angelMac = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("API device MAC address") })
-                        Button(onClick = {
+                        Text("Delta Exchange Connection", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Public market data के लिए API key, PIN, TOTP या Static IP की जरूरत नहीं।", color = Muted, fontSize = 12.sp)
+                        Button(enabled = !busy, onClick = {
                             busy = true
                             scope.launch {
-                                angelStatus = withContext(Dispatchers.IO) { QuantumApi.angelOneConnect(angelApiKey.trim(), angelClientCode.trim(), angelPin, angelTotp, angelLocalIp.trim(), angelPublicIp.trim(), angelMac.trim()) }
-                                angelApiKey = ""; angelPin = ""; angelTotp = ""
+                                deltaStatus = withContext(Dispatchers.IO) { QuantumApi.deltaStatus() }
+                                deltaTickerReport = withContext(Dispatchers.IO) { QuantumApi.deltaTicker(deltaSymbol) }
                                 busy = false
                             }
-                        }, enabled = !busy && angelApiKey.isNotBlank() && angelClientCode.isNotBlank() && angelPin.isNotBlank() && angelTotp.length == 6 && angelLocalIp.isNotBlank() && angelPublicIp.isNotBlank() && angelMac.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Connecting..." else "Connect Angel One") }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { busy = true; scope.launch { angelStatus = withContext(Dispatchers.IO) { QuantumApi.angelOneStatus() }; busy = false } }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Status") }
-                            OutlinedButton(onClick = { busy = true; scope.launch { angelStatus = withContext(Dispatchers.IO) { QuantumApi.angelOneDisconnect() }; busy = false } }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Disconnect") }
-                        }
-                        InfoCard("ANGEL ONE SMARTAPI", angelStatus, "पहले चरण में केवल read-only quotes. कोई broker order place नहीं होगा। Session Python API restart होने पर समाप्त हो जाएगा।")
-                        Text("सुरक्षा: PIN, TOTP और API key GitHub या किसी chat में साझा न करें।", color = Muted, fontSize = 11.sp)
+                        }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Checking..." else "Delta Exchange जाँचें") }
+                        InfoCard("DELTA EXCHANGE INDIA", deltaStatus, "Public read-only market data. कोई API credentials save नहीं होते और कोई live order place नहीं होगा।")
+                        Text("Market: Delta Exchange India · Product: $deltaSymbol", color = Ink, fontSize = 13.sp)
+                        Text("सुरक्षा: शुरुआत में केवल verified public data और Paper Trading इस्तेमाल करें।", color = Muted, fontSize = 11.sp)
                         androidx.compose.material3.HorizontalDivider()
                         Text("Trading App Watch", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("जब चुना हुआ trading app खुलेगा, AASHU एक research reminder भेजेगा।", color = Muted, fontSize = 13.sp)
@@ -210,7 +203,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("MARKET CHART", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text("चार्ट डेटा की प्रतीक्षा है", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                Text("Angel One का verified feed जुड़ने पर असली कीमत और candles दिखेंगी। अभी chart panel खाली नहीं रहेगा; live data आने तक सुरक्षित placeholder दिखेगा।", color = Muted, fontSize = 12.sp)
+                                Text("Delta Exchange का verified public feed जुड़ने पर असली कीमत और candles दिखेंगी।", color = Muted, fontSize = 12.sp)
                                 CandlestickChart(emptyList())
                                 OutlinedButton(
                                     onClick = { tab = "RESEARCH" },
@@ -266,7 +259,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(onClick = { tab = "SETUP" }, modifier = Modifier.weight(1f), enabled = !busy) {
-                                Text("Angel One Connect")
+                                Text("Delta Exchange")
                             }
                             OutlinedButton(
                                 onClick = {
@@ -293,107 +286,46 @@ private fun QuantumApp(openResearch: Boolean = false) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("MARKET", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 OutlinedTextField(
-                                    value = streamExchange,
-                                    onValueChange = { streamExchange = it.uppercase().filter { ch -> ch.isLetter() }.take(3) },
+                                    value = deltaSymbol,
+                                    onValueChange = { deltaSymbol = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '-' }.take(40) },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
-                                    label = { Text("Exchange (NSE / NFO / BSE / MCX)") }
-                                )
-                                OutlinedTextField(
-                                    value = streamToken,
-                                    onValueChange = { streamToken = it.filter { ch -> ch.isDigit() }.take(20) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    label = { Text("Instrument Token") },
-                                    placeholder = { Text("Angel One instrument master से verify करें") }
+                                    label = { Text("Delta product symbol") },
+                                    placeholder = { Text("BTCUSD") }
                                 )
                                 Text("LIVE MARKET PRICE", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    Button(
-                                        enabled = !busy && streamToken.isNotBlank(),
-                                        onClick = {
-                                            busy = true
-                                            scope.launch {
-                                                streamReport = withContext(Dispatchers.IO) {
-                                                    QuantumApi.angelOneStreamStart(streamExchange, streamToken)
-                                                }
-                                                streamActive = streamReport.startsWith("Stream:") && !streamReport.contains("UNKNOWN")
-                                                busy = false
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Start") }
-                                    OutlinedButton(
-                                        enabled = !busy,
-                                        onClick = {
-                                            busy = true
-                                            scope.launch {
-                                                streamReport = withContext(Dispatchers.IO) { QuantumApi.angelOneStreamLatest() }
-                                                busy = false
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Refresh") }
-                                    OutlinedButton(
-                                        enabled = !busy,
-                                        onClick = {
-                                            busy = true
-                                            scope.launch {
-                                                streamReport = withContext(Dispatchers.IO) { QuantumApi.angelOneStreamStop() }
-                                                streamActive = false
-                                                busy = false
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Stop") }
-                                }
-                                Text(streamReport, color = Ink, fontSize = 13.sp)
-                                OutlinedButton(
-                                    enabled = !busy && streamToken.isNotBlank(),
-                                    onClick = {
+                                    Button(enabled = !busy && deltaSymbol.isNotBlank(), onClick = {
                                         busy = true
                                         scope.launch {
-                                            val result = withContext(Dispatchers.IO) { QuantumApi.angelOneCandles(streamExchange, streamToken, "5m") }
-                                            chartCandles = result.first
-                                            chartStatus = result.second
+                                            deltaTickerReport = withContext(Dispatchers.IO) { QuantumApi.deltaTicker(deltaSymbol) }
                                             busy = false
                                         }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("5m Candlestick Chart लोड करें") }
+                                    }, modifier = Modifier.weight(1f)) { Text("Refresh Price") }
+                                    OutlinedButton(enabled = !busy, onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            deltaStatus = withContext(Dispatchers.IO) { QuantumApi.deltaStatus() }
+                                            busy = false
+                                        }
+                                    }, modifier = Modifier.weight(1f)) { Text("Status") }
+                                }
+                                Text(deltaTickerReport, color = Ink, fontSize = 13.sp)
+                                OutlinedButton(enabled = !busy && deltaSymbol.isNotBlank(), onClick = {
+                                    busy = true
+                                    scope.launch {
+                                        val result = withContext(Dispatchers.IO) { QuantumApi.deltaCandles(deltaSymbol, "5m") }
+                                        chartCandles = result.first
+                                        chartStatus = result.second
+                                        busy = false
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("5m Candlestick Chart लोड करें") }
                                 Text(chartStatus, color = Muted, fontSize = 12.sp)
                                 CandlestickChart(chartCandles)
-                                Button(
-                                    enabled = !busy && streamToken.isNotBlank(),
-                                    onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            researchReport = withContext(Dispatchers.IO) {
-                                                QuantumApi.angelOneResearch(streamExchange, streamToken, "5m")
-                                            }
-                                            busy = false
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text(if (busy) "Analysis चल रहा है..." else "5 मिनट का AI Analysis") }
-                                Text(researchReport, color = Ink, fontSize = 13.sp)
-                                OutlinedButton(
-                                    enabled = !busy && streamToken.isNotBlank(),
-                                    onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            multiTimeframeReport = withContext(Dispatchers.IO) {
-                                                QuantumApi.angelOneMultiTimeframeResearch(streamExchange, streamToken)
-                                            }
-                                            busy = false
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("Multi-Timeframe + SMC Analysis") }
-                                Text(multiTimeframeReport, color = Ink, fontSize = 13.sp)
+                                Text("Delta Exchange public historical OHLC candles · Live orders disabled", color = Muted, fontSize = 11.sp)
                             }
                         }
-                        Text(
+Text(
                             "डेटा उपलब्ध न होने, timeframe में मतभेद होने या SMC structure अधूरा होने पर WAIT दिखेगा। यह research है, guaranteed signal नहीं।",
                             color = Muted, fontSize = 12.sp
                         )
@@ -616,9 +548,9 @@ private fun CandlestickChart(candles: List<MarketCandle>) {
                 }
             }
             if (candles.isEmpty()) {
-                Text("अभी candles उपलब्ध नहीं हैं। Angel One connect करके Research में instrument token डालें और 5m Candlestick Chart लोड करें।", color = Muted, fontSize = 11.sp)
+                Text("अभी candles उपलब्ध नहीं हैं। Delta Exchange public data API चलाकर Research में 5m Candlestick Chart लोड करें।", color = Muted, fontSize = 11.sp)
             } else {
-                Text("Angel One historical OHLC · ${candles.size} candles · Real-time नहीं", color = Muted, fontSize = 10.sp)
+                Text("Delta Exchange historical OHLC · ${candles.size} candles · Real-time नहीं", color = Muted, fontSize = 10.sp)
             }
         }
     }
