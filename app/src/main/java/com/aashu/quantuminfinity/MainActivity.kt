@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,7 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -100,6 +103,8 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var streamExchange by remember { mutableStateOf("NSE") }
     var streamToken by remember { mutableStateOf("") }
     var streamReport by remember { mutableStateOf("Angel One से Connect होने के बाद verified instrument token डालें।") }
+    var chartCandles by remember { mutableStateOf<List<MarketCandle>>(emptyList()) }
+    var chartStatus by remember { mutableStateOf("5-minute historical candles लोड करें।") }
     var streamActive by remember { mutableStateOf(false) }
     var researchReport by remember { mutableStateOf("5-minute historical candles से research report तैयार करें।") }
     var multiTimeframeReport by remember { mutableStateOf("5m + 15m + 1h और SMC confluence जाँचें।") }
@@ -341,6 +346,23 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                     ) { Text("Stop") }
                                 }
                                 Text(streamReport, color = Ink, fontSize = 13.sp)
+                                OutlinedButton(
+                                    enabled = !busy && streamToken.isNotBlank(),
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            val result = withContext(Dispatchers.IO) { QuantumApi.angelOneCandles(streamExchange, streamToken, "5m") }
+                                            chartCandles = result.first
+                                            chartStatus = result.second
+                                            busy = false
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("5m Candlestick Chart लोड करें") }
+                                Text(chartStatus, color = Muted, fontSize = 12.sp)
+                                if (chartCandles.isNotEmpty()) {
+                                    CandlestickChart(chartCandles)
+                                }
                                 Button(
                                     enabled = !busy && streamToken.isNotBlank(),
                                     onClick = {
@@ -541,5 +563,46 @@ private fun PnlValue(label: String, value: Double?, modifier: Modifier, green: C
     Column(modifier = modifier) {
         Text(label, color = Muted, fontSize = 11.sp)
         Text(value?.let { (if (it > 0) "+" else "") + "₹" + "%.2f".format(it) } ?: "—", color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+
+@Composable
+private fun CandlestickChart(candles: List<MarketCandle>) {
+    if (candles.isEmpty()) return
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("5 MIN · HISTORICAL OHLC", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Canvas(modifier = Modifier.fillMaxWidth().height(220.dp)) {
+                val highest = candles.maxOf { it.high }
+                val lowest = candles.minOf { it.low }
+                val spread = (highest - lowest).takeIf { it > 0.0 } ?: (highest * 0.01).coerceAtLeast(1.0)
+                val topPad = 10.dp.toPx()
+                val bottomPad = 10.dp.toPx()
+                val usableHeight = size.height - topPad - bottomPad
+                fun y(price: Double): Float = topPad + ((highest - price) / spread).toFloat() * usableHeight
+                val slot = size.width / candles.size
+                val bodyWidth = (slot * 0.62f).coerceAtLeast(2.dp.toPx())
+                candles.forEachIndexed { index, candle ->
+                    val x = slot * index + slot / 2f
+                    val rising = candle.close >= candle.open
+                    val candleColor = if (rising) Color(0xFF15966B) else Color(0xFFD9485F)
+                    drawLine(candleColor, Offset(x, y(candle.high)), Offset(x, y(candle.low)), strokeWidth = 1.5.dp.toPx())
+                    val bodyTop = minOf(y(candle.open), y(candle.close))
+                    val bodyBottom = maxOf(y(candle.open), y(candle.close))
+                    val bodyHeight = (bodyBottom - bodyTop).coerceAtLeast(2.dp.toPx())
+                    drawRect(
+                        color = candleColor,
+                        topLeft = Offset(x - bodyWidth / 2f, bodyTop),
+                        size = androidx.compose.ui.geometry.Size(bodyWidth, bodyHeight)
+                    )
+                }
+            }
+            Text("Source: Angel One authenticated historical candles · Real-time नहीं", color = Muted, fontSize = 10.sp)
+        }
     }
 }
