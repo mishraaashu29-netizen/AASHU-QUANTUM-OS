@@ -18,6 +18,7 @@ from aashu_quantum.risk.portfolio import assess_portfolio_positions
 from aashu_quantum.agents.multi_timeframe import analyze_multi_timeframe
 from aashu_quantum.quant.walk_forward import run_walk_forward, ema_crossover_signal
 from aashu_quantum.data.angelone import SESSION, AngelOneError
+from aashu_quantum.data.delta_exchange import PUBLIC_DELTA, DeltaExchangeError
 from aashu_quantum.data.angelone_stream_client import AngelOneLTPStream
 from aashu_quantum.research.angelone_report import analyze_verified_candles
 from aashu_quantum.research.multi_timeframe_report import analyze_verified_multi_timeframe
@@ -66,6 +67,15 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                                         "mode": "PAPER_ONLY", "live_orders_enabled": False})
         if method == "GET" and path == "/api/v1/markets":
             return _response(start_response, "200 OK", market_catalog())
+        if method == "GET" and path == "/api/v1/providers/delta/status":
+            return _response(start_response, "200 OK", PUBLIC_DELTA.status())
+        if method == "GET" and path == "/api/v1/providers/delta/ticker":
+            from urllib.parse import parse_qs
+            query = parse_qs(str(environ.get("QUERY_STRING", "")))
+            try:
+                return _response(start_response, "200 OK", PUBLIC_DELTA.ticker((query.get("symbol") or ["BTCUSD"])[0]))
+            except DeltaExchangeError as exc:
+                return _response(start_response, "400 Bad Request", {"error": str(exc)})
         if method == "GET" and path == "/api/v1/providers/angelone/status":
             return _response(start_response, "200 OK", SESSION.status())
         if method == "GET" and path == "/api/v1/providers/angelone/stream/status":
@@ -81,7 +91,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/backtest/walk-forward"}
+        allowed_post = {"/api/v1/providers/delta/candles", "/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/backtest/walk-forward"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -108,6 +118,17 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
             payload = json.loads(raw.decode("utf-8"))
             if not isinstance(payload, dict):
                 raise ValueError("request body must be a JSON object")
+            if path == "/api/v1/providers/delta/candles":
+                try:
+                    market = PUBLIC_DELTA.candles(
+                        symbol=payload.get("symbol", "BTCUSD"),
+                        resolution=payload.get("resolution", "5m"),
+                        start=payload.get("start"), end=payload.get("end"),
+                        limit=payload.get("limit", 200),
+                    )
+                    return _response(start_response, "200 OK", market)
+                except DeltaExchangeError as exc:
+                    return _response(start_response, "400 Bad Request", {"error": str(exc)})
             if path == "/api/v1/providers/angelone/connect":
                 return _response(start_response, "200 OK", SESSION.connect(payload))
             if path == "/api/v1/providers/angelone/disconnect":
