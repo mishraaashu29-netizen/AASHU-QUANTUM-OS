@@ -106,6 +106,8 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var deltaTickerReport by remember { mutableStateOf("Price load karne ke liye Refresh Price dabayein.") }
     var correlationSymbols by remember { mutableStateOf("BTCUSD,ETHUSD,SOLUSD") }
     var deltaCorrelationReport by remember { mutableStateOf("Daily correlation calculate karne ke liye Analyze dabayein.") }
+    var covarianceWeights by remember { mutableStateOf("0.50,0.30,0.20") }
+    var covarianceReport by remember { mutableStateOf("Portfolio risk estimate ke liye Analyze dabayein.") }
     var streamExchange by remember { mutableStateOf("NSE") }
     var streamToken by remember { mutableStateOf("") }
     var streamReport by remember { mutableStateOf("Angel One connect hone ke baad verified instrument token enter karein.") }
@@ -393,7 +395,41 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                 Text("7/14/30/60/90 day Pearson matrix · timestamps aligned · research only. Data kam ya mismatch ho to result block hoga.", color = Muted, fontSize = 11.sp)
                             }
                         }
-Text(
+Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("PORTFOLIO COVARIANCE & EXPOSURE", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Delta historical daily closes", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Symbols upar wale correlation panel se liye jayenge. Weights signed equity fractions hain; short exposure ke liye negative value use karein.", color = Muted, fontSize = 11.sp)
+                                OutlinedTextField(
+                                    value = covarianceWeights,
+                                    onValueChange = { covarianceWeights = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' || ch == '-' }.take(100) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Weights in same symbol order") },
+                                    placeholder = { Text("0.50,0.30,0.20") }
+                                )
+                                Button(
+                                    enabled = !busy,
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            covarianceReport = withContext(Dispatchers.IO) {
+                                                QuantumApi.deltaCovariance(correlationSymbols, covarianceWeights)
+                                            }
+                                            busy = false
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (busy) "Calculating..." else "Analyze Portfolio Risk") }
+                                Text(covarianceReport, color = Ink, fontSize = 12.sp)
+                                Text("Gross/net weights, covariance volatility and pair correlation. Daily volatility is not annualized; not a trade signal.", color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                        Text(
                             "Data unavailable hone, timeframe mismatch ya incomplete SMC structure par WAIT show hoga. Ye research hai, guaranteed signal nahi.",
                             color = Muted, fontSize = 12.sp
                         )
