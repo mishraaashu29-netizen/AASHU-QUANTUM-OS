@@ -565,3 +565,44 @@ private fun PnlValue(label: String, value: Double?, modifier: Modifier, green: C
         Text(value?.let { (if (it > 0) "+" else "") + "₹" + "%.2f".format(it) } ?: "—", color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)
     }
 }
+
+
+@Composable
+private fun CandlestickChart(candles: List<MarketCandle>) {
+    if (candles.isEmpty()) return
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("5 MIN · HISTORICAL OHLC", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Canvas(modifier = Modifier.fillMaxWidth().height(220.dp)) {
+                val highest = candles.maxOf { it.high }
+                val lowest = candles.minOf { it.low }
+                val spread = (highest - lowest).takeIf { it > 0.0 } ?: (highest * 0.01).coerceAtLeast(1.0)
+                val topPad = 10.dp.toPx()
+                val bottomPad = 10.dp.toPx()
+                val usableHeight = size.height - topPad - bottomPad
+                fun y(price: Double): Float = topPad + ((highest - price) / spread).toFloat() * usableHeight
+                val slot = size.width / candles.size
+                val bodyWidth = (slot * 0.62f).coerceAtLeast(2.dp.toPx())
+                candles.forEachIndexed { index, candle ->
+                    val x = slot * index + slot / 2f
+                    val rising = candle.close >= candle.open
+                    val candleColor = if (rising) Color(0xFF15966B) else Color(0xFFD9485F)
+                    drawLine(candleColor, Offset(x, y(candle.high)), Offset(x, y(candle.low)), strokeWidth = 1.5.dp.toPx())
+                    val bodyTop = minOf(y(candle.open), y(candle.close))
+                    val bodyBottom = maxOf(y(candle.open), y(candle.close))
+                    val bodyHeight = (bodyBottom - bodyTop).coerceAtLeast(2.dp.toPx())
+                    drawRect(
+                        color = candleColor,
+                        topLeft = Offset(x - bodyWidth / 2f, bodyTop),
+                        size = androidx.compose.ui.geometry.Size(bodyWidth, bodyHeight)
+                    )
+                }
+            }
+            Text("Source: Angel One authenticated historical candles · Real-time नहीं", color = Muted, fontSize = 10.sp)
+        }
+    }
+}
