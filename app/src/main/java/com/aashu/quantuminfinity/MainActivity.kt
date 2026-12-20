@@ -49,15 +49,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private val Navy = Color(0xFFFFFFFF)
-private val Panel = Color(0xFFF5F8FC)
-private val Cyan = Color(0xFF1769D2)
+private val Navy = Color(0xFFF4F7FB)
+private val Panel = Color(0xFFFFFFFF)
+private val Cyan = Color(0xFF1557B0)
 private val Muted = Color(0xFF64748B)
 private val Ink = Color(0xFF172033)
 private val ProfessionalColors = lightColorScheme(
     primary = Color(0xFF1769D2),
     onPrimary = Color.White,
-    secondary = Color(0xFF0F8B8D),
+    secondary = Color(0xFF16865D),
+    error = Color(0xFFD9485F),
     onSecondary = Color.White,
     background = Color.White,
     surface = Color.White,
@@ -540,8 +541,8 @@ private fun PnlSummaryCard(report: String) {
     val total = amount("कुल P&L")
     val open = amount("खुले ट्रेड का P&L")
     val closed = amount("बंद ट्रेड का P&L")
-    val green = Color(0xFF35D07F)
-    val red = Color(0xFFFF6577)
+    val green = Color(0xFF16865D)
+    val red = Color(0xFFD9485F)
     val color = when { total == null -> Ink; total > 0.0 -> green; total < 0.0 -> red; else -> Ink }
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
