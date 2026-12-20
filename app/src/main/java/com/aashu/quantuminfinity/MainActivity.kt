@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private val Navy = Color(0xFFFFFFFF)
@@ -98,6 +100,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var streamExchange by remember { mutableStateOf("NSE") }
     var streamToken by remember { mutableStateOf("") }
     var streamReport by remember { mutableStateOf("Angel One से Connect होने के बाद verified instrument token डालें।") }
+    var streamActive by remember { mutableStateOf(false) }
     var researchReport by remember { mutableStateOf("5-minute historical candles से research report तैयार करें।") }
     var multiTimeframeReport by remember { mutableStateOf("5m + 15m + 1h और SMC confluence जाँचें।") }
     var apiStatus by remember { mutableStateOf("अभी जाँच नहीं हुई") }
@@ -116,6 +119,14 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var researchResult by remember { mutableStateOf("कैंडल डेटा डालकर जाँच शुरू करें।") }
     var chartData by remember { mutableStateOf<SmcChartData?>(null) }
     var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(streamActive, tab) {
+        while (streamActive && tab == "RESEARCH") {
+            delay(2000)
+            val latest = withContext(Dispatchers.IO) { QuantumApi.angelOneStreamLatest() }
+            streamReport = latest
+        }
+    }
 
     MaterialTheme(colorScheme = ProfessionalColors) {
         Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
@@ -299,6 +310,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                                 streamReport = withContext(Dispatchers.IO) {
                                                     QuantumApi.angelOneStreamStart(streamExchange, streamToken)
                                                 }
+                                                streamActive = streamReport.startsWith("Stream:") && !streamReport.contains("UNKNOWN")
                                                 busy = false
                                             }
                                         },
@@ -321,6 +333,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                             busy = true
                                             scope.launch {
                                                 streamReport = withContext(Dispatchers.IO) { QuantumApi.angelOneStreamStop() }
+                                                streamActive = false
                                                 busy = false
                                             }
                                         },
