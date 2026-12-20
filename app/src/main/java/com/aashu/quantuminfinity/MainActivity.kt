@@ -140,7 +140,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("AASHU QUANTUM INFINITY", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("AASHU TRADING BOSS", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text("PROFESSIONAL MARKET INTELLIGENCE", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("HOME" to "होम", "RESEARCH" to "जाँच", "PORTFOLIO" to "खाता", "SETUP" to "सेटअप").forEach { (key, label) ->
