@@ -15,6 +15,7 @@ from aashu_quantum.orchestration.pipeline import run_research_pipeline
 from aashu_quantum.paper.ledger import PaperLedger
 from aashu_quantum.risk.sizing import calculate_position_size
 from aashu_quantum.risk.portfolio import assess_portfolio_positions
+from aashu_quantum.risk.correlation import analyze_correlation
 from aashu_quantum.agents.multi_timeframe import analyze_multi_timeframe
 from aashu_quantum.quant.walk_forward import run_walk_forward, ema_crossover_signal
 from aashu_quantum.data.angelone import SESSION, AngelOneError
@@ -91,7 +92,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/providers/delta/candles", "/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/backtest/walk-forward"}
+        allowed_post = {"/api/v1/providers/delta/candles", "/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/risk/correlation", "/api/v1/backtest/walk-forward"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -203,6 +204,14 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                 if not isinstance(enabled, bool):
                     raise ValueError("enabled must be boolean")
                 return _response(start_response, "200 OK", ledger.set_kill_switch(enabled))
+            if path == "/api/v1/risk/correlation":
+                prices = payload.get("prices")
+                if not isinstance(prices, dict):
+                    raise ValueError("prices must map each symbol to an aligned close-price array")
+                return _response(start_response, "200 OK", analyze_correlation(
+                    prices, windows=payload.get("windows", [7, 14, 30, 60, 90]),
+                    periods_per_day=payload.get("periods_per_day", 1),
+                ))
             if path == "/api/v1/risk/portfolio-assessment":
                 positions = payload.get("positions")
                 if not isinstance(positions, list):
