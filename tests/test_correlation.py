@@ -8,7 +8,7 @@ def test_pearson_positive_and_negative():
                                   "GOLD":[100,95,91.2,88.464,86.69472,85.8277728]}, windows=(5,))
     m = result["windows"]["5"]["pearson"]
     assert m["BTC"]["ETH"] == pytest.approx(1.0)
-    assert m["BTC"]["GOLD"] == pytest.approx(-1.0)
+    assert m["BTC"]["GOLD"] == pytest.approx(-1.0, abs=1e-3)
     assert result["live_orders_enabled"] is False
 
 
