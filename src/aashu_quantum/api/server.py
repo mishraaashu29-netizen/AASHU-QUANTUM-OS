@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from collections.abc import Callable, Iterable, Mapping
 from wsgiref.simple_server import make_server
 from typing import Any
@@ -18,6 +20,7 @@ from aashu_quantum.quant.walk_forward import run_walk_forward, ema_crossover_sig
 from aashu_quantum.data.angelone import SESSION, AngelOneError
 from aashu_quantum.data.angelone_stream_client import AngelOneLTPStream
 from aashu_quantum.research.angelone_report import analyze_verified_candles
+from aashu_quantum.research.multi_timeframe_report import analyze_verified_multi_timeframe
 
 MAX_BODY_BYTES = 1_000_000
 ANGELONE_STREAM = AngelOneLTPStream(SESSION.stream_credentials)
@@ -78,7 +81,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/backtest/walk-forward"}
+        allowed_post = {"/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/backtest/walk-forward"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -121,6 +124,37 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                     "provider", "exchange", "symboltoken", "timeframe",
                     "data_kind", "live_verified", "candle_count"
                 )}
+                return _response(start_response, "200 OK", report)
+            if path == "/api/v1/providers/angelone/multi-timeframe-research":
+                exchange = payload.get("exchange")
+                token = payload.get("symboltoken")
+                if not isinstance(exchange, str) or not isinstance(token, str):
+                    raise ValueError("exchange and numeric symboltoken are required")
+                now = datetime.now(ZoneInfo("Asia/Kolkata"))
+                windows = {"5m": 5, "15m": 20, "1h": 60}
+                frames = {}
+                provenance = {}
+                for timeframe, days in windows.items():
+                    end = now
+                    start = now - timedelta(days=days)
+                    market = SESSION.historical_candles({
+                        "exchange": exchange, "symboltoken": token,
+                        "timeframe": timeframe,
+                        "fromdate": start.strftime("%Y-%m-%d %H:%M"),
+                        "todate": end.strftime("%Y-%m-%d %H:%M"),
+                    })
+                    frames[timeframe] = market["candles"]
+                    provenance[timeframe] = {
+                        "provider": market["provider"],
+                        "data_kind": market["data_kind"],
+                        "live_verified": market["live_verified"],
+                        "candle_count": market["candle_count"],
+                    }
+                report = analyze_verified_multi_timeframe(frames)
+                report["market_data"] = {
+                    "exchange": exchange, "symboltoken": token,
+                    "source_by_timeframe": provenance,
+                }
                 return _response(start_response, "200 OK", report)
             if path == "/api/v1/providers/angelone/stream/start":
                 SESSION.stream_credentials()
