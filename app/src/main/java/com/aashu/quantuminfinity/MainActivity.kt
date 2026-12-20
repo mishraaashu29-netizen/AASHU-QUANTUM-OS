@@ -114,6 +114,8 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var multiTimeframeReport by remember { mutableStateOf("5m + 15m + 1h और SMC confluence जाँचें।") }
     var apiStatus by remember { mutableStateOf("अभी जाँच नहीं हुई") }
     var engineEnabled by remember { mutableStateOf(false) }
+    val tradingPrefs = remember { context.getSharedPreferences("trader_aashu_modes", android.content.Context.MODE_PRIVATE) }
+    var tradingMode by remember { mutableStateOf(tradingPrefs.getString("mode", "MANUAL") ?: "MANUAL") }
     var portfolio by remember { mutableStateOf("Portfolio देखने के लिए Refresh दबाएँ।") }
     val fundsPrefs = remember { context.getSharedPreferences("aashu_virtual_funds", android.content.Context.MODE_PRIVATE) }
     var virtualFunds by remember { mutableStateOf(fundsPrefs.getLong("balance_paise", 100000L) / 100.0) }
@@ -143,7 +145,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("AASHU TRADING BOSS", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("TRADER AASHU", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text("PROFESSIONAL MARKET INTELLIGENCE", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("HOME" to "होम", "RESEARCH" to "जाँच", "PORTFOLIO" to "खाता", "SETUP" to "सेटअप").forEach { (key, label) ->
@@ -195,6 +197,37 @@ private fun QuantumApp(openResearch: Boolean = false) {
                     "HOME" -> {
                         Text("नमस्ते, ट्रेडर 👋", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Text("आज का मार्केट रिसर्च और आपका पेपर अकाउंट", color = Muted, fontSize = 13.sp)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("TRADING MODE", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    if (tradingMode == "MANUAL") {
+                                        Button(onClick = { tradingMode = "MANUAL"; tradingPrefs.edit().putString("mode", "MANUAL").apply() }, modifier = Modifier.weight(1f)) { Text("Manual") }
+                                    } else {
+                                        OutlinedButton(onClick = { tradingMode = "MANUAL"; tradingPrefs.edit().putString("mode", "MANUAL").apply() }, modifier = Modifier.weight(1f)) { Text("Manual") }
+                                    }
+                                    if (tradingMode == "AUTO") {
+                                        Button(onClick = { tradingMode = "AUTO"; tradingPrefs.edit().putString("mode", "AUTO").apply() }, modifier = Modifier.weight(1f)) { Text("Auto") }
+                                    } else {
+                                        OutlinedButton(onClick = { tradingMode = "AUTO"; tradingPrefs.edit().putString("mode", "AUTO").apply() }, modifier = Modifier.weight(1f)) { Text("Auto") }
+                                    }
+                                }
+                                Text(
+                                    if (tradingMode == "MANUAL") "MANUAL · AI signal देगा; BUY/SELL से पहले आपका confirmation जरूरी होगा."
+                                    else "AUTO · Mode चयन सेव है, लेकिन automatic execution अभी LOCKED है. पहले paper engine, risk checks और account connection validate होंगे.",
+                                    color = Ink, fontSize = 12.sp
+                                )
+                                Text(
+                                    if (tradingMode == "MANUAL") "Live order अपने-आप नहीं लगेगा."
+                                    else "Auto Trading default OFF · Daily loss limit · Per-trade risk cap · Stop-Loss · Emergency Stop आवश्यक.",
+                                    color = Muted, fontSize = 11.sp
+                                )
+                            }
+                        }
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(20.dp),
