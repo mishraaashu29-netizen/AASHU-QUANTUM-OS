@@ -13,13 +13,17 @@ REQUIRED_TIMEFRAMES = ("5m", "15m", "1h")
 def analyze_verified_multi_timeframe(
     frames: Mapping[str, Sequence[Mapping[str, Any]]],
 ) -> dict[str, Any]:
-    missing = [name for name in REQUIRED_TIMEFRAMES if name not in frames]
+    missing = [name for name in REQUIRED_TIMEFRAMES
+               if name not in frames or not frames[name]]
     if missing:
+        counts = {name: len(frames[name]) if name in frames else 0
+                  for name in REQUIRED_TIMEFRAMES}
         return {
             "status": "INCOMPLETE_TIMEFRAMES", "decision": "WAIT",
-            "headline": "अभी ट्रेड नहीं — सभी timeframe डेटा उपलब्ध नहीं हैं।",
-            "missing_timeframes": missing, "timeframes": {},
-            "live_orders_enabled": False, "paper_order_created": False,
+            "headline": "अभी ट्रेड नहीं — सभी timeframe का valid candle data उपलब्ध नहीं है।",
+            "missing_timeframes": missing, "candle_counts": counts,
+            "timeframes": {}, "live_orders_enabled": False,
+            "paper_order_created": False,
         }
     reports = {name: analyze_verified_candles(frames[name], timeframe=name)
                for name in REQUIRED_TIMEFRAMES}
