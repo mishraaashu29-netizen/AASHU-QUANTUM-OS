@@ -16,6 +16,7 @@ from aashu_quantum.paper.ledger import PaperLedger
 from aashu_quantum.risk.sizing import calculate_position_size
 from aashu_quantum.risk.portfolio import assess_portfolio_positions
 from aashu_quantum.risk.correlation import analyze_correlation
+from aashu_quantum.risk.covariance import assess_portfolio_covariance
 from aashu_quantum.agents.multi_timeframe import analyze_multi_timeframe
 from aashu_quantum.quant.walk_forward import run_walk_forward, ema_crossover_signal
 from aashu_quantum.data.angelone import SESSION, AngelOneError
@@ -92,7 +93,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/providers/delta/candles", "/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/risk/correlation", "/api/v1/risk/delta-correlation", "/api/v1/backtest/walk-forward"}
+        allowed_post = {"/api/v1/providers/delta/candles", "/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/risk/correlation", "/api/v1/risk/delta-correlation", "/api/v1/risk/covariance", "/api/v1/backtest/walk-forward"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -212,6 +213,11 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                     prices, windows=payload.get("windows", [7, 14, 30, 60, 90]),
                     periods_per_day=payload.get("periods_per_day", 1),
                 ))
+            if path == "/api/v1/risk/covariance":
+                prices, weights = payload.get("prices"), payload.get("weights")
+                if not isinstance(prices, dict) or not isinstance(weights, dict):
+                    raise ValueError("prices and weights must be objects keyed by the same symbols")
+                return _response(start_response, "200 OK", assess_portfolio_covariance(prices, weights))
             if path == "/api/v1/risk/delta-correlation":
                 symbols = payload.get("symbols")
                 if not isinstance(symbols, list) or not 2 <= len(symbols) <= 10:
