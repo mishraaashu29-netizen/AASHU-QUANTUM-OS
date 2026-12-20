@@ -181,6 +181,46 @@ internal object QuantumApi {
     }
 
 
+    fun deltaCovariance(symbolsCsv: String, weightsCsv: String): String {
+        val symbols = symbolsCsv.split(",").map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
+        val weights = weightsCsv.split(",").mapNotNull { it.trim().toDoubleOrNull() }
+        if (symbols.size !in 2..10 || weights.size != symbols.size) {
+            return "2-10 unique symbols aur har symbol ke liye ek numeric weight enter karein."
+        }
+        if (weights.any { !it.isFinite() }) return "Weights finite numeric values hone chahiye."
+        val weightObject = JSONObject()
+        symbols.forEachIndexed { index, symbol -> weightObject.put(symbol, weights[index]) }
+        val payload = JSONObject()
+            .put("symbols", org.json.JSONArray(symbols))
+            .put("weights", weightObject)
+            .put("limit", 100)
+        return post("/api/v1/risk/delta-covariance", payload) { json ->
+            if (json.optBoolean("live_orders_enabled", true)) return@post "UNSAFE API STATE · Covariance response rejected."
+            if (json.optString("status") == "INSUFFICIENT_ALIGNED_HISTORY") {
+                return@post "INSUFFICIENT ALIGNED HISTORY\nCommon daily candles: ${json.optInt("aligned_candles")}\nRisk estimate blocked."
+            }
+            if (json.optString("status") != "OK") return@post "Covariance response incomplete."
+            val vol = json.optDouble("portfolio_volatility_per_period", Double.NaN)
+            val variance = json.optDouble("portfolio_variance_per_period", Double.NaN)
+            val gross = json.optDouble("gross_weight_fraction", Double.NaN)
+            val net = json.optDouble("net_weight_fraction", Double.NaN)
+            if (!vol.isFinite() || !variance.isFinite() || !gross.isFinite() || !net.isFinite()) {
+                return@post "Invalid covariance metrics · result rejected."
+            }
+            val matrix = json.optJSONObject("correlation")
+            val pairs = mutableListOf<String>()
+            for (i in symbols.indices) for (j in i + 1 until symbols.size) {
+                val corr = matrix?.optJSONObject(symbols[i])?.optDouble(symbols[j], Double.NaN) ?: Double.NaN
+                pairs += "${symbols[i]}/${symbols[j]} ${if (corr.isFinite()) "%.2f".format(corr) else "N/A"}"
+            }
+            "DELTA PORTFOLIO RISK · ${json.optInt("aligned_candles")} aligned daily closes\n" +
+                "Volatility per day: ${"%.4f".format(vol * 100)}% (not annualized)\n" +
+                "Gross exposure weight: ${"%.2f".format(gross * 100)}% · Net: ${"%.2f".format(net * 100)}%\n" +
+                "Pair correlation: " + pairs.joinToString(" | ") +
+                "\n\nHistorical estimate only · fees, slippage and gaps excluded · no trade instruction."
+        }
+    }
+
     fun deltaCorrelation(symbolsCsv: String): String {
         val symbols = symbolsCsv.split(",").map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
         if (symbols.size !in 2..10) return "2 se 10 unique Delta symbols enter karein."
