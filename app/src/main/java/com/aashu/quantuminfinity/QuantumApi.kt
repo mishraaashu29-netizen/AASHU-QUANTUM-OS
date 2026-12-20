@@ -181,6 +181,41 @@ internal object QuantumApi {
     }
 
 
+    fun deltaCorrelation(symbolsCsv: String): String {
+        val symbols = symbolsCsv.split(",").map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
+        if (symbols.size !in 2..10) return "2 se 10 unique Delta symbols enter karein."
+        val payload = JSONObject()
+            .put("symbols", org.json.JSONArray(symbols))
+            .put("resolution", "1d")
+            .put("limit", 100)
+            .put("windows", org.json.JSONArray(listOf(7, 14, 30, 60, 90)))
+        return post("/api/v1/risk/delta-correlation", payload) { json ->
+            if (json.optBoolean("live_orders_enabled", true)) return@post "UNSAFE API STATE · Correlation response rejected."
+            if (json.optString("status") == "INSUFFICIENT_ALIGNED_HISTORY") {
+                return@post "INSUFFICIENT ALIGNED HISTORY\nCommon daily candles: ${json.optInt("aligned_candles")}\nNo correlation calculate ki gayi."
+            }
+            val windows = json.optJSONObject("windows") ?: return@post "Correlation response incomplete."
+            val lines = mutableListOf<String>()
+            for (days in listOf(7, 14, 30, 60, 90)) {
+                val item = windows.optJSONObject(days.toString()) ?: continue
+                if (item.optString("status") != "OK") {
+                    lines += "${days}D: INSUFFICIENT HISTORY (${item.optInt("available_returns")}/${item.optInt("required_returns")} returns)"
+                    continue
+                }
+                val matrix = item.optJSONObject("pearson") ?: continue
+                val pairs = mutableListOf<String>()
+                for (i in symbols.indices) for (j in i + 1 until symbols.size) {
+                    val value = matrix.optJSONObject(symbols[i])?.optDouble(symbols[j], Double.NaN) ?: Double.NaN
+                    pairs += if (value.isFinite()) "${symbols[i]} / ${symbols[j]} ${"%.2f".format(value)}" else "${symbols[i]} / ${symbols[j]} N/A"
+                }
+                lines += "${days}D · ${item.optString("regime", "UNKNOWN")}\n" + pairs.joinToString("  |  ")
+            }
+            "DELTA DAILY CORRELATION · ${json.optInt("aligned_candles")} aligned candles\n" +
+                lines.joinToString("\n\n") +
+                "\n\nHistorical relationship only · live orders disabled."
+        }
+    }
+
     fun positionSize(
         equity: String,
         entryPrice: String,
