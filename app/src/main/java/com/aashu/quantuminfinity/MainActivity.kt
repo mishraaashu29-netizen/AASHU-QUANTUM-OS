@@ -49,15 +49,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private val Navy = Color(0xFFFFFFFF)
-private val Panel = Color(0xFFF5F8FC)
-private val Cyan = Color(0xFF1769D2)
+private val Navy = Color(0xFFF4F7FB)
+private val Panel = Color(0xFFFFFFFF)
+private val Cyan = Color(0xFF1557B0)
 private val Muted = Color(0xFF64748B)
 private val Ink = Color(0xFF172033)
 private val ProfessionalColors = lightColorScheme(
     primary = Color(0xFF1769D2),
     onPrimary = Color.White,
-    secondary = Color(0xFF0F8B8D),
+    secondary = Color(0xFF16865D),
+    error = Color(0xFFD9485F),
     onSecondary = Color.White,
     background = Color.White,
     surface = Color.White,
@@ -139,7 +140,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("AASHU QUANTUM INFINITY", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("TRADER AASHU", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text("PROFESSIONAL MARKET INTELLIGENCE", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("HOME" to "होम", "RESEARCH" to "जाँच", "PORTFOLIO" to "खाता", "SETUP" to "सेटअप").forEach { (key, label) ->
@@ -209,7 +210,8 @@ private fun QuantumApp(openResearch: Boolean = false) {
                             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("MARKET CHART", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text("चार्ट डेटा की प्रतीक्षा है", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                Text("Angel One का verified live feed जुड़ने पर ही असली कीमत और candles दिखेंगी।", color = Muted, fontSize = 12.sp)
+                                Text("Angel One का verified feed जुड़ने पर असली कीमत और candles दिखेंगी। अभी chart panel खाली नहीं रहेगा; live data आने तक सुरक्षित placeholder दिखेगा।", color = Muted, fontSize = 12.sp)
+                                CandlestickChart(emptyList())
                                 OutlinedButton(
                                     onClick = { tab = "RESEARCH" },
                                     modifier = Modifier.fillMaxWidth(),
@@ -360,9 +362,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("5m Candlestick Chart लोड करें") }
                                 Text(chartStatus, color = Muted, fontSize = 12.sp)
-                                if (chartCandles.isNotEmpty()) {
-                                    CandlestickChart(chartCandles)
-                                }
+                                CandlestickChart(chartCandles)
                                 Button(
                                     enabled = !busy && streamToken.isNotBlank(),
                                     onClick = {
@@ -541,8 +541,8 @@ private fun PnlSummaryCard(report: String) {
     val total = amount("कुल P&L")
     val open = amount("खुले ट्रेड का P&L")
     val closed = amount("बंद ट्रेड का P&L")
-    val green = Color(0xFF35D07F)
-    val red = Color(0xFFFF6577)
+    val green = Color(0xFF16865D)
+    val red = Color(0xFFD9485F)
     val color = when { total == null -> Ink; total > 0.0 -> green; total < 0.0 -> red; else -> Ink }
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -569,40 +569,57 @@ private fun PnlValue(label: String, value: Double?, modifier: Modifier, green: C
 
 @Composable
 private fun CandlestickChart(candles: List<MarketCandle>) {
-    if (candles.isEmpty()) return
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White)
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("5 MIN · HISTORICAL OHLC", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("MARKET CHART · 5 MIN", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Canvas(modifier = Modifier.fillMaxWidth().height(220.dp)) {
-                val highest = candles.maxOf { it.high }
-                val lowest = candles.minOf { it.low }
-                val spread = (highest - lowest).takeIf { it > 0.0 } ?: (highest * 0.01).coerceAtLeast(1.0)
+                val leftPad = 8.dp.toPx()
+                val rightPad = 8.dp.toPx()
                 val topPad = 10.dp.toPx()
                 val bottomPad = 10.dp.toPx()
-                val usableHeight = size.height - topPad - bottomPad
-                fun y(price: Double): Float = topPad + ((highest - price) / spread).toFloat() * usableHeight
-                val slot = size.width / candles.size
-                val bodyWidth = (slot * 0.62f).coerceAtLeast(2.dp.toPx())
-                candles.forEachIndexed { index, candle ->
-                    val x = slot * index + slot / 2f
-                    val rising = candle.close >= candle.open
-                    val candleColor = if (rising) Color(0xFF15966B) else Color(0xFFD9485F)
-                    drawLine(candleColor, Offset(x, y(candle.high)), Offset(x, y(candle.low)), strokeWidth = 1.5.dp.toPx())
-                    val bodyTop = minOf(y(candle.open), y(candle.close))
-                    val bodyBottom = maxOf(y(candle.open), y(candle.close))
-                    val bodyHeight = (bodyBottom - bodyTop).coerceAtLeast(2.dp.toPx())
-                    drawRect(
-                        color = candleColor,
-                        topLeft = Offset(x - bodyWidth / 2f, bodyTop),
-                        size = androidx.compose.ui.geometry.Size(bodyWidth, bodyHeight)
-                    )
+                val plotWidth = size.width - leftPad - rightPad
+                val plotHeight = size.height - topPad - bottomPad
+                val gridColor = Color(0xFFE8EEF5)
+                for (i in 0..4) {
+                    val y = topPad + plotHeight * i / 4f
+                    drawLine(gridColor, Offset(leftPad, y), Offset(size.width - rightPad, y), strokeWidth = 1.dp.toPx())
+                }
+                for (i in 0..6) {
+                    val x = leftPad + plotWidth * i / 6f
+                    drawLine(gridColor, Offset(x, topPad), Offset(x, size.height - bottomPad), strokeWidth = 1.dp.toPx())
+                }
+                if (candles.isNotEmpty()) {
+                    val highest = candles.maxOf { it.high }
+                    val lowest = candles.minOf { it.low }
+                    val spread = (highest - lowest).takeIf { it > 0.0 } ?: (highest * 0.01).coerceAtLeast(1.0)
+                    fun y(price: Double): Float = topPad + ((highest - price) / spread).toFloat() * plotHeight
+                    val slot = plotWidth / candles.size
+                    val bodyWidth = (slot * 0.62f).coerceAtMost(12.dp.toPx()).coerceAtLeast(2.dp.toPx())
+                    candles.forEachIndexed { index, candle ->
+                        val x = leftPad + slot * index + slot / 2f
+                        val rising = candle.close >= candle.open
+                        val candleColor = if (rising) Color(0xFF15966B) else Color(0xFFD9485F)
+                        drawLine(candleColor, Offset(x, y(candle.high)), Offset(x, y(candle.low)), strokeWidth = 1.5.dp.toPx())
+                        val bodyTop = minOf(y(candle.open), y(candle.close))
+                        val bodyBottom = maxOf(y(candle.open), y(candle.close))
+                        val bodyHeight = (bodyBottom - bodyTop).coerceAtLeast(2.dp.toPx())
+                        drawRect(
+                            color = candleColor,
+                            topLeft = Offset(x - bodyWidth / 2f, bodyTop),
+                            size = androidx.compose.ui.geometry.Size(bodyWidth, bodyHeight)
+                        )
+                    }
                 }
             }
-            Text("Source: Angel One authenticated historical candles · Real-time नहीं", color = Muted, fontSize = 10.sp)
+            if (candles.isEmpty()) {
+                Text("अभी candles उपलब्ध नहीं हैं। Angel One connect करके Research में instrument token डालें और 5m Candlestick Chart लोड करें।", color = Muted, fontSize = 11.sp)
+            } else {
+                Text("Angel One historical OHLC · ${candles.size} candles · Real-time नहीं", color = Muted, fontSize = 10.sp)
+            }
         }
     }
 }
