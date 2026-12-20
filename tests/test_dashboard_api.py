@@ -406,3 +406,25 @@ def test_delta_correlation_rejects_too_many_symbols():
                             {"symbols": ["BTCUSD"] * 11})
     assert status == "400 Bad Request"
     assert body["error"] == "INVALID_REQUEST"
+
+
+def test_delta_correlation_skips_malformed_provider_rows_and_marks_history_not_live(monkeypatch):
+    from aashu_quantum.api import server
+
+    class MalformedDelta:
+        def candles(self, symbol, resolution, start, end, limit):
+            return {"candles": [
+                {"timestamp": 1_700_000_000, "close": 100.0},
+                {"timestamp": "bad-time", "close": 101.0},
+                {"timestamp": 1_700_086_400, "close": float("nan")},
+                None,
+            ]}
+
+    monkeypatch.setattr(server, "PUBLIC_DELTA", MalformedDelta())
+    status, body = call_app("POST", "/api/v1/risk/delta-correlation",
+                            {"symbols": ["BTCUSD", "ETHUSD"], "windows": [7]})
+    assert status == "200 OK"
+    assert body["status"] == "INSUFFICIENT_ALIGNED_HISTORY"
+    assert body["aligned_candles"] == 2
+    assert body["live_verified"] is False
+    assert body["live_orders_enabled"] is False
