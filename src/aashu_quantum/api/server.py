@@ -17,6 +17,7 @@ from aashu_quantum.agents.multi_timeframe import analyze_multi_timeframe
 from aashu_quantum.quant.walk_forward import run_walk_forward, ema_crossover_signal
 from aashu_quantum.data.angelone import SESSION, AngelOneError
 from aashu_quantum.data.angelone_stream_client import AngelOneLTPStream
+from aashu_quantum.research.angelone_report import analyze_verified_candles
 
 MAX_BODY_BYTES = 1_000_000
 ANGELONE_STREAM = AngelOneLTPStream(SESSION.stream_credentials)
@@ -77,7 +78,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/backtest/walk-forward"}
+        allowed_post = {"/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/backtest/walk-forward"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -111,6 +112,16 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                 return _response(start_response, "200 OK", SESSION.disconnect())
             if path == "/api/v1/providers/angelone/quote":
                 return _response(start_response, "200 OK", SESSION.quote(payload))
+            if path == "/api/v1/providers/angelone/candles":
+                return _response(start_response, "200 OK", SESSION.historical_candles(payload))
+            if path == "/api/v1/providers/angelone/research":
+                market = SESSION.historical_candles(payload)
+                report = analyze_verified_candles(market["candles"], timeframe=market["timeframe"])
+                report["market_data"] = {key: market[key] for key in (
+                    "provider", "exchange", "symboltoken", "timeframe",
+                    "data_kind", "live_verified", "candle_count"
+                )}
+                return _response(start_response, "200 OK", report)
             if path == "/api/v1/providers/angelone/stream/start":
                 SESSION.stream_credentials()
                 return _response(start_response, "200 OK", ANGELONE_STREAM.start(payload.get("subscriptions")))
