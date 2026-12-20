@@ -289,6 +289,45 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                     label = { Text("Instrument Token") },
                                     placeholder = { Text("Angel One instrument master से verify करें") }
                                 )
+                                Text("LIVE MARKET PRICE", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Button(
+                                        enabled = !busy && streamToken.isNotBlank(),
+                                        onClick = {
+                                            busy = true
+                                            scope.launch {
+                                                streamReport = withContext(Dispatchers.IO) {
+                                                    QuantumApi.angelOneStreamStart(streamExchange, streamToken)
+                                                }
+                                                busy = false
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Start") }
+                                    OutlinedButton(
+                                        enabled = !busy,
+                                        onClick = {
+                                            busy = true
+                                            scope.launch {
+                                                streamReport = withContext(Dispatchers.IO) { QuantumApi.angelOneStreamLatest() }
+                                                busy = false
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Refresh") }
+                                    OutlinedButton(
+                                        enabled = !busy,
+                                        onClick = {
+                                            busy = true
+                                            scope.launch {
+                                                streamReport = withContext(Dispatchers.IO) { QuantumApi.angelOneStreamStop() }
+                                                busy = false
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Stop") }
+                                }
+                                Text(streamReport, color = Ink, fontSize = 13.sp)
                                 Button(
                                     enabled = !busy && streamToken.isNotBlank(),
                                     onClick = {
