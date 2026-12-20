@@ -9,6 +9,9 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+
+internal data class MarketCandle(val open: Double, val high: Double, val low: Double, val close: Double)
+
 internal object QuantumApi {
     private const val BASE_URL = "http://localhost:8000"
 
@@ -378,6 +381,47 @@ internal object QuantumApi {
                 "SMC 15m: ${smc?.optString("structure", "UNKNOWN")} · BOS: ${smc?.optString("bos", "नहीं") ?: "नहीं"} · CHOCH: ${smc?.optString("choch", "नहीं") ?: "नहीं"}\n" +
                 "FVG: ${smc?.optJSONObject("fvg")?.optString("type", "नहीं") ?: "नहीं"}\n" +
                 "Entry/SL/Targets नहीं बनाए गए · Historical data · No orders."
+        }
+    }
+
+
+    fun angelOneCandles(exchange: String, token: String, timeframe: String): Pair<List<MarketCandle>, String> {
+        val cleanExchange = exchange.trim().uppercase()
+        val cleanToken = token.trim()
+        if (cleanExchange !in setOf("NSE", "NFO", "BSE", "BFO", "MCX") || cleanToken.isEmpty() || !cleanToken.all { it.isDigit() }) {
+            return emptyList<MarketCandle>() to "Exchange या instrument token सही नहीं है।"
+        }
+        val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+        val end = Calendar.getInstance()
+        val start = end.clone() as Calendar
+        start.add(Calendar.DAY_OF_YEAR, -5)
+        val payload = JSONObject()
+            .put("exchange", cleanExchange)
+            .put("symboltoken", cleanToken)
+            .put("timeframe", timeframe)
+            .put("fromdate", formatter.format(Date(start.timeInMillis)))
+            .put("todate", formatter.format(Date(end.timeInMillis)))
+        return try {
+            val raw = post("/api/v1/providers/angelone/candles", payload) { json ->
+                val items = json.optJSONArray("candles") ?: return@post "NO_CANDLES"
+                (0 until items.length()).mapNotNull { i ->
+                    val item = items.optJSONObject(i) ?: return@mapNotNull null
+                    val o = item.optDouble("open", Double.NaN)
+                    val h = item.optDouble("high", Double.NaN)
+                    val l = item.optDouble("low", Double.NaN)
+                    val close = item.optDouble("close", Double.NaN)
+                    if (listOf(o,h,l,close).all { it.isFinite() } && h >= maxOf(o,close,l) && l <= minOf(o,close,h))
+                        MarketCandle(o,h,l,close) else null
+                }.takeLast(80).joinToString(";") { "${it.open},${it.high},${it.low},${it.close}" }
+            }
+            if (raw == "NO_CANDLES" || raw.startsWith("API error") || raw.startsWith("Request failed")) return emptyList<MarketCandle>() to raw
+            val candles = raw.split(";").filter { it.isNotBlank() }.mapNotNull { row ->
+                val values = row.split(",").mapNotNull { it.toDoubleOrNull() }
+                if (values.size == 4) MarketCandle(values[0],values[1],values[2],values[3]) else null
+            }
+            candles to if (candles.isEmpty()) "Historical candles उपलब्ध नहीं हैं।" else "Angel One verified historical OHLC · ${candles.size} candles · Live feed नहीं"
+        } catch (e: Exception) {
+            emptyList<MarketCandle>() to "Chart load नहीं हुआ: ${e.message ?: "API error"}"
         }
     }
 
