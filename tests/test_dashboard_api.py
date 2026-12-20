@@ -428,3 +428,25 @@ def test_delta_correlation_skips_malformed_provider_rows_and_marks_history_not_l
     assert body["aligned_candles"] == 2
     assert body["live_verified"] is False
     assert body["live_orders_enabled"] is False
+
+
+def test_portfolio_covariance_api_returns_research_only_metrics():
+    status, body = call_app("POST", "/api/v1/risk/covariance", {
+        "prices": {"AAA": [100, 110, 99, 108.9], "BBB": [100, 90, 99, 89.1]},
+        "weights": {"AAA": 0.5, "BBB": 0.5},
+    })
+    assert status == "200 OK"
+    assert body["status"] == "OK"
+    assert body["gross_weight_fraction"] == 1.0
+    assert body["correlation"]["AAA"]["BBB"] == -1.0
+    assert body["live_verified"] is False
+    assert body["live_orders_enabled"] is False
+
+
+def test_portfolio_covariance_api_rejects_incomplete_weights():
+    status, body = call_app("POST", "/api/v1/risk/covariance", {
+        "prices": {"AAA": [100, 101, 102], "BBB": [100, 99, 98]},
+        "weights": {"AAA": 0.5},
+    })
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
