@@ -240,15 +240,28 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                     raise ValueError("start and end must be Unix timestamps in seconds")
                 if start <= 0 or end <= start or end - start > 90 * 24 * 60 * 60:
                     raise ValueError("Delta correlation time range must be positive and no longer than 90 days")
-                candle_sets = {}
+                timestamp_maps = {}
                 for symbol in normalized:
                     market = PUBLIC_DELTA.candles(symbol=symbol, resolution=resolution,
                                                   start=start, end=end, limit=limit)
-                    candle_sets[symbol] = market.get("candles", [])
-                timestamp_maps = {
-                    symbol: {int(candle["timestamp"]): float(candle["close"]) for candle in rows}
-                    for symbol, rows in candle_sets.items()
-                }
+                    rows = market.get("candles", []) if isinstance(market, dict) else []
+                    if not isinstance(rows, list):
+                        rows = []
+                    clean_rows = {}
+                    for candle in rows:
+                        if not isinstance(candle, dict):
+                            continue
+                        try:
+                            stamp = candle.get("timestamp")
+                            close = candle.get("close")
+                            if isinstance(stamp, bool) or isinstance(close, bool):
+                                continue
+                            stamp, close = int(stamp), float(close)
+                            if stamp > 0 and close > 0 and close < float("inf"):
+                                clean_rows[stamp] = close
+                        except (TypeError, ValueError, OverflowError):
+                            continue
+                    timestamp_maps[symbol] = clean_rows
                 common = sorted(set.intersection(*(set(values) for values in timestamp_maps.values())))
                 if len(common) < 3:
                     return _response(start_response, "200 OK", {
@@ -269,7 +282,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                     "resolution": resolution, "aligned_candles": len(common),
                     "first_aligned_timestamp": common[0], "last_aligned_timestamp": common[-1],
                     "data_kind": "DELTA_PUBLIC_ALIGNED_DAILY_CLOSES",
-                    "live_verified": True, "live_orders_enabled": False,
+                    "live_verified": False, "live_orders_enabled": False,
                     "warning": "Historical daily correlation only. It is not a trade signal or guaranteed hedge; live orders remain disabled.",
                 })
                 return _response(start_response, "200 OK", analysis)
