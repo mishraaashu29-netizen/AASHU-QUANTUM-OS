@@ -357,3 +357,52 @@ def test_walk_forward_backtest_api_rejects_unknown_strategy_and_bad_windows():
     })
     assert status == "400 Bad Request"
     assert body["error"] == "INVALID_REQUEST"
+
+
+def test_delta_correlation_aligns_real_provider_timestamps(monkeypatch):
+    from aashu_quantum.api import server
+
+    class FakeDelta:
+        def candles(self, symbol, resolution, start, end, limit):
+            assert resolution == "1d"
+            rows = []
+            offset = 0 if symbol == "BTCUSD" else 0
+            for index in range(91):
+                rows.append({"timestamp": 1_700_000_000 + index * 86400,
+                             "close": 100.0 + index * (1 if symbol == "BTCUSD" else 2)})
+            return {"candles": rows, "live_verified": True}
+
+    monkeypatch.setattr(server, "PUBLIC_DELTA", FakeDelta())
+    status, body = call_app("POST", "/api/v1/risk/delta-correlation",
+                            {"symbols": ["BTCUSD", "ETHUSD"], "windows": [7, 14, 30, 60, 90]})
+    assert status == "200 OK"
+    assert body["provider"] == "DELTA_EXCHANGE_INDIA"
+    assert body["aligned_candles"] == 91
+    assert body["windows"]["90"]["status"] == "OK"
+    assert body["data_kind"] == "DELTA_PUBLIC_ALIGNED_DAILY_CLOSES"
+    assert body["live_orders_enabled"] is False
+
+
+def test_delta_correlation_fails_closed_when_timestamps_do_not_overlap(monkeypatch):
+    from aashu_quantum.api import server
+
+    class DisjointDelta:
+        def candles(self, symbol, resolution, start, end, limit):
+            base = 1_700_000_000 if symbol == "BTCUSD" else 1_800_000_000
+            return {"candles": [{"timestamp": base + i * 86400, "close": 100.0 + i}
+                                for i in range(10)]}
+
+    monkeypatch.setattr(server, "PUBLIC_DELTA", DisjointDelta())
+    status, body = call_app("POST", "/api/v1/risk/delta-correlation",
+                            {"symbols": ["BTCUSD", "ETHUSD"], "windows": [7]})
+    assert status == "200 OK"
+    assert body["status"] == "INSUFFICIENT_ALIGNED_HISTORY"
+    assert body["aligned_candles"] == 0
+    assert body["live_orders_enabled"] is False
+
+
+def test_delta_correlation_rejects_too_many_symbols():
+    status, body = call_app("POST", "/api/v1/risk/delta-correlation",
+                            {"symbols": ["BTCUSD"] * 11})
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
