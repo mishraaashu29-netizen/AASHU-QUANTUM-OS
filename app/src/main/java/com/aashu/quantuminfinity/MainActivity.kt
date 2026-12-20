@@ -183,157 +183,74 @@ private fun QuantumApp(openResearch: Boolean = false) {
                         Text("ध्यान दें: Android में इस सुविधा को स्वयं ON करना होगा। यह reminder देता है; अपने आप screenshot capture या trade नहीं करता।", color = Muted, fontSize = 12.sp)
                     }
                     "HOME" -> {
-                        InfoCard("AASHU QUANTUM INFINITY", "AI TRADING OS", "Smart Market Research  ·  Risk-first Paper Trading")
+                        Text("नमस्ते, ट्रेडर 👋", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Text("आज का मार्केट रिसर्च और आपका पेपर अकाउंट", color = Muted, fontSize = 13.sp)
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(20.dp),
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("MARKET OVERVIEW", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("Live market feed कनेक्ट नहीं है", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                                Text("NIFTY 50  ·  BANK NIFTY  ·  STOCKS  ·  CRYPTO  ·  GOLD  ·  FOREX", color = Muted, fontSize = 11.sp)
-                                Text("Verified data मिलने पर ही chart और market price दिखेंगे।", color = Muted, fontSize = 12.sp)
+                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("MARKET CHART", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("चार्ट डेटा की प्रतीक्षा है", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text("Angel One का verified live feed जुड़ने पर ही असली कीमत और candles दिखेंगी।", color = Muted, fontSize = 12.sp)
+                                OutlinedButton(
+                                    onClick = { tab = "RESEARCH" },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !busy
+                                ) { Text("मार्केट रिसर्च खोलें") }
                             }
                         }
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(20.dp),
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("ANGEL ONE · LIVE LTP", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("Read-only market feed", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                                OutlinedTextField(
-                                    value = streamExchange,
-                                    onValueChange = { streamExchange = it.uppercase().filter { ch -> ch.isLetter() }.take(3) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    label = { Text("Exchange (NSE / NFO / BSE / BFO / MCX)") }
-                                )
-                                OutlinedTextField(
-                                    value = streamToken,
-                                    onValueChange = { streamToken = it.filter { ch -> ch.isDigit() }.take(20) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    label = { Text("Verified instrument token") },
-                                    placeholder = { Text("Official instrument master से token डालें") }
+                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("AI MARKET ANALYSIS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(if (engineEnabled) "Research mode चालू" else "Research mode बंद", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (engineEnabled) "यह mode preference है; automatic live scanning अभी सक्रिय नहीं है।"
+                                    else "AI रिपोर्ट चलाने के लिए Research स्क्रीन खोलें।",
+                                    color = Muted, fontSize = 12.sp
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                     Button(
-                                        onClick = {
-                                            busy = true
-                                            scope.launch {
-                                                streamReport = withContext(Dispatchers.IO) {
-                                                    QuantumApi.angelOneStreamStart(streamExchange, streamToken)
-                                                }
-                                                busy = false
-                                            }
-                                        },
-                                        enabled = !busy && streamToken.isNotBlank(),
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Start") }
-                                    OutlinedButton(
-                                        onClick = {
-                                            busy = true
-                                            scope.launch {
-                                                streamReport = withContext(Dispatchers.IO) { QuantumApi.angelOneStreamLatest() }
-                                                busy = false
-                                            }
-                                        },
-                                        enabled = !busy,
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Refresh LTP") }
-                                    OutlinedButton(
-                                        onClick = {
-                                            busy = true
-                                            scope.launch {
-                                                streamReport = withContext(Dispatchers.IO) { QuantumApi.angelOneStreamStop() }
-                                                busy = false
-                                            }
-                                        },
-                                        enabled = !busy,
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Stop") }
-                                }
-                                Text(streamReport, color = Ink, fontSize = 13.sp)
-                                OutlinedButton(
-                                    onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            researchReport = withContext(Dispatchers.IO) {
-                                                QuantumApi.angelOneResearch(streamExchange, streamToken, "5m")
-                                            }
-                                            busy = false
-                                        }
-                                    },
-                                    enabled = !busy && streamToken.isNotBlank(),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("AI Research Report · 5m") }
-                                Text(researchReport, color = Ink, fontSize = 13.sp)
-                                OutlinedButton(
-                                    onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            multiTimeframeReport = withContext(Dispatchers.IO) {
-                                                QuantumApi.angelOneMultiTimeframeResearch(streamExchange, streamToken)
-                                            }
-                                            busy = false
-                                        }
-                                    },
-                                    enabled = !busy && streamToken.isNotBlank(),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("Multi-Timeframe + SMC Analysis") }
-                                Text(multiTimeframeReport, color = Ink, fontSize = 13.sp)
-                                Text(
-                                    "पहले Setup में Angel One Connect करें। Token official instrument master से verify करें। केवल fresh binary LTP tick दिखेगा; कोई order नहीं भेजा जाता। Historical report अलग से 5-minute candles पर बनेगी।",
-                                    color = Muted, fontSize = 11.sp
-                                )
-                            }
-                        }
-                                Text("PRICE CHART", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("Chart data का इंतज़ार है", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Verified OHLC candles उपलब्ध होते ही यहाँ price chart खुलेगा। अभी कोई काल्पनिक candle या price नहीं दिखाई जा रही।", color = Muted, fontSize = 12.sp)
-                                OutlinedButton(onClick = { tab = "RESEARCH" }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
-                                    Text("Research में candle data जोड़ें")
-                                }
-                            }
-                        }
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White)
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("AI MARKET ANALYSIS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text(if (engineEnabled) "Research mode ON" else "Research mode OFF", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                Text(if (engineEnabled) "यह केवल research mode preference है। Live scanning अभी शुरू नहीं होती क्योंकि verified market feed और background engine उपलब्ध नहीं हैं।" else "Start दबाने पर research mode preference ON होगी। बिना verified market data के BUY/SELL signal नहीं बनेगा।", color = Muted, fontSize = 12.sp)
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Button(
                                         onClick = { engineEnabled = true },
                                         enabled = !busy && !engineEnabled,
-                                        modifier = Modifier.weight(1f).height(44.dp),
+                                        modifier = Modifier.weight(1f).height(42.dp),
                                         shape = RoundedCornerShape(12.dp)
                                     ) { Text("Start") }
                                     OutlinedButton(
                                         onClick = { engineEnabled = false },
                                         enabled = !busy && engineEnabled,
-                                        modifier = Modifier.weight(1f).height(44.dp),
+                                        modifier = Modifier.weight(1f).height(42.dp),
                                         shape = RoundedCornerShape(12.dp)
                                     ) { Text("Stop") }
                                 }
                             }
                         }
-                        InfoCard("DATA CONNECTION", apiStatus, "यह केवल API health check है; live exchange feed जुड़ने का प्रमाण नहीं।")
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("PAPER ACCOUNT", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("₹" + "%,.2f".format(virtualFunds), color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                Text("फोन में सेव virtual funds · वास्तविक जमा नहीं", color = Muted, fontSize = 12.sp)
+                                OutlinedButton(
+                                    onClick = { tab = "PORTFOLIO" },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !busy
+                                ) { Text("Portfolio और P&L देखें") }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { tab = "SETUP" }, modifier = Modifier.weight(1f), enabled = !busy) {
+                                Text("Angel One Connect")
+                            }
                             OutlinedButton(
-                                enabled = !busy,
                                 onClick = {
                                     busy = true
                                     scope.launch {
@@ -341,15 +258,11 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                         busy = false
                                     }
                                 },
-                                modifier = Modifier.weight(1f)
-                            ) { Text(if (busy) "Checking..." else "Check API") }
-                            Button(onClick = { tab = "RESEARCH" }, enabled = !busy, modifier = Modifier.weight(1f)) {
-                                Text("AI Research")
-                            }
+                                modifier = Modifier.weight(1f),
+                                enabled = !busy
+                            ) { Text("API स्थिति जाँचें") }
                         }
-                        OutlinedButton(onClick = { tab = "PORTFOLIO" }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
-                            Text("Paper Portfolio")
-                        }
+                        Text("NIFTY · BANK NIFTY · STOCKS · CRYPTO · GOLD · FOREX", color = Muted, fontSize = 11.sp)
                     }
                     "RESEARCH" -> {
                         Text("मार्केट जाँच", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
