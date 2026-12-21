@@ -150,6 +150,39 @@ private fun QuantumApp(openResearch: Boolean = false) {
         deltaTickerReport = withContext(Dispatchers.IO) { QuantumApi.deltaTicker(deltaSymbol) }
     }
 
+    LaunchedEffect(tab) {
+        if (tab == "PORTFOLIO") {
+            busy = true
+            try {
+                val account = withContext(Dispatchers.IO) {
+                    val loadedPositions = QuantumApi.openPositions()
+                    listOf(
+                        QuantumApi.portfolio(),
+                        QuantumApi.paperCashBalance().toString(),
+                        QuantumApi.tradeHistory(),
+                        QuantumApi.killSwitchEnabled(),
+                        loadedPositions?.let { "OK" } ?: "FAILED"
+                    ) to loadedPositions
+                }
+                portfolio = account.first[0]
+                virtualFunds = account.first[1].toDoubleOrNull() ?: virtualFunds
+                tradeHistoryReport = account.first[2]
+                killSwitchOn = account.first[3] == "ON"
+                positionsLoadFailed = account.first[4] == "FAILED"
+                positionsLoaded = !positionsLoadFailed
+                positions = account.second ?: emptyList()
+                priceInputs.clear()
+                pnlReport = if (positionsLoadFailed) {
+                    "Account data load nahi hua. Dobara Refresh karein; total P&L available nahi hai."
+                } else {
+                    "Har open position ka current price enter karke total P&L dekhein."
+                }
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     LaunchedEffect(streamActive, tab) {
         while (streamActive && tab == "RESEARCH") {
             delay(2000)
