@@ -25,6 +25,7 @@ from aashu_quantum.data.angelone_stream_client import AngelOneLTPStream
 from aashu_quantum.research.angelone_report import analyze_verified_candles
 from aashu_quantum.research.multi_timeframe_report import analyze_verified_multi_timeframe
 from aashu_quantum.research.crypto_multi_timeframe import run_crypto_multi_timeframe_research
+from aashu_quantum.research.crypto_walk_forward import run_crypto_walk_forward
 
 MAX_BODY_BYTES = 1_000_000
 ANGELONE_STREAM = AngelOneLTPStream(SESSION.stream_credentials)
@@ -94,7 +95,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/providers/delta/candles", "/api/v1/providers/delta/multi-timeframe-research", "/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/risk/correlation", "/api/v1/risk/delta-correlation", "/api/v1/risk/delta-covariance", "/api/v1/risk/covariance", "/api/v1/backtest/walk-forward"}
+        allowed_post = {"/api/v1/providers/delta/candles", "/api/v1/providers/delta/multi-timeframe-research", "/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/risk/correlation", "/api/v1/risk/delta-correlation", "/api/v1/risk/delta-covariance", "/api/v1/risk/covariance", "/api/v1/backtest/walk-forward", "/api/v1/backtest/crypto-walk-forward"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -396,6 +397,21 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                     quantity_step=payload.get("quantity_step", 1.0),
                 )
                 return _response(start_response, "200 OK" if result["approved"] else "400 Bad Request", result)
+            if path == "/api/v1/backtest/crypto-walk-forward":
+                candles = payload.get("candles")
+                if not isinstance(candles, list):
+                    raise ValueError("candles must be an array")
+                result = run_crypto_walk_forward(
+                    payload.get("symbol", "BTCUSD"), candles,
+                    timeframe=payload.get("timeframe", "5m"),
+                    train_size=payload.get("train_size", 60),
+                    test_size=payload.get("test_size", 20),
+                    step_size=payload.get("step_size"),
+                    initial_cash=payload.get("initial_cash", 100_000.0),
+                    fee_rate=payload.get("fee_rate", 0.0005),
+                    slippage_rate=payload.get("slippage_rate", 0.0005),
+                )
+                return _response(start_response, "200 OK", result)
             if path == "/api/v1/backtest/walk-forward":
                 candles = payload.get("candles")
                 if not isinstance(candles, list):
