@@ -240,18 +240,47 @@ private fun QuantumApp(openResearch: Boolean = false) {
                             shape = RoundedCornerShape(20.dp),
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
-                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("PAPER ACCOUNT · PAPER ONLY", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("₹10,000 starting balance configured on backend", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                Text("Server portfolio se cash aur P&L load karein. Ye simulated account hai, real deposit nahi.", color = Muted, fontSize = 12.sp)
+                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("MARKET CHART · $deltaSymbol", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(deltaTickerReport, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(chartStatus, color = Muted, fontSize = 11.sp)
+                                CandlestickChart(chartCandles)
                                 OutlinedButton(
-                                    onClick = { tab = "PORTFOLIO" },
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            val result = withContext(Dispatchers.IO) { QuantumApi.deltaCandles(deltaSymbol, "5m") }
+                                            chartCandles = result.first
+                                            chartStatus = result.second
+                                            deltaTickerReport = withContext(Dispatchers.IO) { QuantumApi.deltaTicker(deltaSymbol) }
+                                            busy = false
+                                        }
+                                    },
                                     modifier = Modifier.fillMaxWidth(),
                                     enabled = !busy
-                                ) { Text("View Paper Account & P&L") }
+                                ) { Text(if (busy) "Refreshing..." else "Refresh 5m Chart") }
+                                Text("Historical public candles · chart is not a tick-by-tick live feed.", color = Muted, fontSize = 10.sp)
+                                OutlinedButton(
+                                    onClick = { tab = "RESEARCH" },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !busy
+                                ) { Text("Open Market Research") }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("AI MARKET ANALYSIS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(if (engineEnabled) "Research mode ON" else "Research mode OFF", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (engineEnabled) "Ye sirf mode preference hai; automatic live scanning abhi active nahi hai."
+                                    else "AI report run karne ke liye Research screen open karein.",
+                                    color = Muted, fontSize = 12.sp
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                     Button(
                                         onClick = { engineEnabled = true },
                                         enabled = !busy && !engineEnabled,
@@ -273,14 +302,14 @@ private fun QuantumApp(openResearch: Boolean = false) {
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
                             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("PAPER ACCOUNT", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("₹" + "%,.2f".format(virtualFunds), color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                                Text("Phone mein saved virtual funds · Real deposit nahi", color = Muted, fontSize = 12.sp)
+                                Text("PAPER ACCOUNT · PAPER ONLY", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("₹10,000 starting balance configured on backend", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text("Server portfolio se cash aur P&L load karein. Ye simulated account hai, real deposit nahi.", color = Muted, fontSize = 12.sp)
                                 OutlinedButton(
                                     onClick = { tab = "PORTFOLIO" },
                                     modifier = Modifier.fillMaxWidth(),
                                     enabled = !busy
-                                ) { Text("View Portfolio & P&L") }
+                                ) { Text("View Paper Account & P&L") }
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
