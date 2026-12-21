@@ -58,7 +58,7 @@ internal object QuantumApi {
         symbol: String = "BTCUSD",
         resolution: String = "5m"
     ): Pair<List<MarketCandle>, String> = try {
-        DeltaPublicClient.candles(symbol, resolution, 120)
+        DeltaPublicClient.candles(symbol, resolution, 300)
     } catch (e: Exception) {
         emptyList<MarketCandle>() to "Delta candles unavailable · ${e.message ?: "network error"}"
     }
