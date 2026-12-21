@@ -71,6 +71,7 @@ internal data class PaperPosition(val symbol: String, val quantity: Double, val 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LocalPaperLedger.initialize(applicationContext)
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 8103)
         }
@@ -121,10 +122,14 @@ private fun QuantumApp(openResearch: Boolean = false) {
     val tradingPrefs = remember { context.getSharedPreferences("trader_aashu_modes", android.content.Context.MODE_PRIVATE) }
     var tradingMode by remember { mutableStateOf(tradingPrefs.getString("mode", "MANUAL") ?: "MANUAL") }
     var portfolio by remember { mutableStateOf("Portfolio dekhne ke liye Refresh dabayein.") }
-    val fundsPrefs = remember { context.getSharedPreferences("aashu_virtual_funds", android.content.Context.MODE_PRIVATE) }
-    var virtualFunds by remember { mutableStateOf(fundsPrefs.getLong("balance_paise", 100000L) / 100.0) }
+    var virtualFunds by remember { mutableStateOf(10_000.0) }
     var customFunds by remember { mutableStateOf("") }
-    var fundsMessage by remember { mutableStateOf("Ye alag local virtual balance hai; broker ya server balance nahi.") }
+    var fundsMessage by remember { mutableStateOf("Phone-local ₹10,000 paper account · Real deposit nahi.") }
+    var paperSymbol by remember { mutableStateOf("BTCUSD") }
+    var paperSide by remember { mutableStateOf("BUY") }
+    var paperQuantity by remember { mutableStateOf("0.001") }
+    var paperPrice by remember { mutableStateOf("") }
+    var orderReport by remember { mutableStateOf("Paper order execute karne se pehle current price enter karein.") }
     var positions by remember { mutableStateOf<List<PaperPosition>>(emptyList()) }
     var positionsLoaded by remember { mutableStateOf(false) }
     var positionsLoadFailed by remember { mutableStateOf(false) }
@@ -472,9 +477,8 @@ Card(
                                     listOf(500, 1000, 5000).forEach { amount ->
                                         OutlinedButton(
                                             onClick = {
-                                                virtualFunds += amount
-                                                fundsPrefs.edit().putLong("balance_paise", (virtualFunds * 100).toLong()).apply()
-                                                fundsMessage = "₹$amount virtual funds add ho gaye."
+                                                fundsMessage = QuantumApi.addPaperFunds(amount.toDouble())
+                                                virtualFunds = QuantumApi.paperCashBalance()
                                             },
                                             modifier = Modifier.weight(1f),
                                             enabled = !busy
@@ -493,9 +497,8 @@ Card(
                                     onClick = {
                                         val amount = customFunds.toDoubleOrNull()
                                         if (amount != null && amount.isFinite() && amount > 0.0 && amount <= 10000000.0) {
-                                            virtualFunds += amount
-                                            fundsPrefs.edit().putLong("balance_paise", (virtualFunds * 100).toLong()).apply()
-                                            fundsMessage = "₹" + "%.2f".format(amount) + " virtual funds add ho gaye."
+                                            fundsMessage = QuantumApi.addPaperFunds(amount)
+                                            virtualFunds = QuantumApi.paperCashBalance()
                                             customFunds = ""
                                         } else {
                                             fundsMessage = "Valid amount ₹1 se ₹1,00,00,000 ke beech enter karein."
@@ -505,10 +508,63 @@ Card(
                                     enabled = !busy
                                 ) { Text("Add Virtual Funds") }
                                 Text(fundsMessage, color = Muted, fontSize = 11.sp)
-                                Text("Note: Ye demo balance sirf is phone mein save hota hai. Ye real deposit nahi hai aur backend Paper Account balance ko change nahi karta.", color = Muted, fontSize = 11.sp)
+                                Text("Phone-local ledger · ₹10,000 initial cash · 0.05% simulated fee per side · broker/server se alag.", color = Muted, fontSize = 11.sp)
                             }
                         }
-                        InfoCard("PAPER ACCOUNT", "Virtual Portfolio", portfolio)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("LOCAL PAPER ORDER", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = paperSymbol,
+                                    onValueChange = { paperSymbol = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '-' }.take(40) },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text("Symbol") }
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    if (paperSide == "BUY") Button(onClick = { paperSide = "BUY" }, modifier = Modifier.weight(1f)) { Text("BUY") }
+                                    else OutlinedButton(onClick = { paperSide = "BUY" }, modifier = Modifier.weight(1f)) { Text("BUY") }
+                                    if (paperSide == "SELL") Button(onClick = { paperSide = "SELL" }, modifier = Modifier.weight(1f)) { Text("SELL") }
+                                    else OutlinedButton(onClick = { paperSide = "SELL" }, modifier = Modifier.weight(1f)) { Text("SELL") }
+                                }
+                                OutlinedTextField(
+                                    value = paperQuantity,
+                                    onValueChange = { paperQuantity = it.filter { ch -> ch.isDigit() || ch == '.' }.take(20) },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text("Quantity") }
+                                )
+                                OutlinedTextField(
+                                    value = paperPrice,
+                                    onValueChange = { paperPrice = it.filter { ch -> ch.isDigit() || ch == '.' }.take(20) },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text("Execution price (₹)") }
+                                )
+                                Button(
+                                    enabled = !busy && paperSymbol.length >= 2 && paperQuantity.toDoubleOrNull()?.let { it > 0.0 } == true && paperPrice.toDoubleOrNull()?.let { it > 0.0 } == true,
+                                    onClick = {
+                                        busy = true
+                                        val qty = paperQuantity.toDoubleOrNull() ?: 0.0
+                                        val price = paperPrice.toDoubleOrNull() ?: 0.0
+                                        scope.launch {
+                                            orderReport = withContext(Dispatchers.IO) { QuantumApi.paperOrder(paperSymbol, paperSide, qty, price) }
+                                            portfolio = withContext(Dispatchers.IO) { QuantumApi.portfolio() }
+                                            positions = withContext(Dispatchers.IO) { QuantumApi.openPositions() } ?: emptyList()
+                                            positionsLoaded = true
+                                            positionsLoadFailed = false
+                                            virtualFunds = QuantumApi.paperCashBalance()
+                                            busy = false
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (busy) "Processing..." else "Execute Paper $paperSide") }
+                                Text(orderReport, color = Ink, fontSize = 12.sp)
+                                Text("Manual paper fill only · 0.05% estimated fee per side · no live order.", color = Muted, fontSize = 10.sp)
+                            }
+                        }
+                        InfoCard("PAPER ACCOUNT", "Phone-local Portfolio", portfolio)
                         Button(
                             enabled = !busy,
                             onClick = {
@@ -517,6 +573,7 @@ Card(
                                     val refreshedPortfolio = withContext(Dispatchers.IO) { QuantumApi.portfolio() }
                                     val refreshedPositions = withContext(Dispatchers.IO) { QuantumApi.openPositions() }
                                     portfolio = refreshedPortfolio
+                                    virtualFunds = QuantumApi.paperCashBalance()
                                     positionsLoadFailed = refreshedPositions == null
                                     positionsLoaded = refreshedPositions != null
                                     positions = refreshedPositions ?: emptyList()
