@@ -25,6 +25,6 @@ class LocalMarketResearchTest {
         assertTrue(report.contains("LOCAL OHLC RESEARCH"))
         assertTrue(report.contains("EMA20:"))
         assertTrue(report.contains("RSI14:"))
-        assertTrue(report.contains("No entry, stop or target generated"))
+        assertTrue(report.contains("No entry/SL/target is issued"))
     }
 }
