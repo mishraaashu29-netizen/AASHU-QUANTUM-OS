@@ -575,50 +575,24 @@ internal object QuantumApi {
     }
 
 
-    fun deltaStatus(): String = get("/api/v1/providers/delta/status") { json ->
-        if (json.optBoolean("auth_required", true) || json.optBoolean("live_orders_enabled", true))
-            "Delta public data status असुरक्षित है।"
-        else "READY · Delta Exchange India · Public read-only data"
+    fun deltaStatus(): String = try {
+        DeltaPublicClient.status()
+    } catch (e: Exception) {
+        "DELTA UNAVAILABLE · ${e.message ?: "network error"}"
     }
 
-    fun deltaTicker(symbol: String = "BTCUSD"): String =
-        get("/api/v1/providers/delta/ticker?symbol=$symbol") { json ->
-            if (!json.optBoolean("live_verified", false)) "Verified ticker उपलब्ध नहीं है।"
-            else {
-                val price = json.optDouble("last_price", Double.NaN)
-                if (!price.isFinite() || price <= 0) "Ticker price invalid है।"
-                else "${json.optString("symbol")} · LIVE ${"%.2f".format(Locale.US, price)}\nPublic ticker · Orders disabled"
-            }
-        }
+    fun deltaTicker(symbol: String = "BTCUSD"): String = try {
+        DeltaPublicClient.ticker(symbol)
+    } catch (e: Exception) {
+        "Ticker unavailable · ${e.message ?: "network error"}"
+    }
 
-    fun deltaCandles(symbol: String = "BTCUSD", resolution: String = "5m"): Pair<List<MarketCandle>, String> {
-        val payload = JSONObject().put("symbol", symbol).put("resolution", resolution).put("limit", 120)
-        return try {
-            val raw = post("/api/v1/providers/delta/candles", payload) { json ->
-                val items = json.optJSONArray("candles") ?: return@post "NO_CANDLES"
-                (0 until items.length()).mapNotNull { i ->
-                    val item = items.optJSONObject(i) ?: return@mapNotNull null
-                    val o = item.optDouble("open", Double.NaN)
-                    val h = item.optDouble("high", Double.NaN)
-                    val l = item.optDouble("low", Double.NaN)
-                    val close = item.optDouble("close", Double.NaN)
-                    if (listOf(o, h, l, close).all { it.isFinite() && it > 0 } &&
-                        h >= maxOf(o, close, l) && l <= minOf(o, close, h))
-                        MarketCandle(o, h, l, close) else null
-                }.joinToString(";") { "${it.open},${it.high},${it.low},${it.close}" }
-            }
-            if (raw == "NO_CANDLES" || raw.startsWith("API error") || raw.startsWith("Request failed"))
-                return emptyList<MarketCandle>() to raw
-            val candles = raw.split(";").filter { it.isNotBlank() }.mapNotNull { row ->
-                val values = row.split(",").mapNotNull { it.toDoubleOrNull() }
-                if (values.size == 4) MarketCandle(values[0], values[1], values[2], values[3]) else null
-            }
-            candles to if (candles.isEmpty()) "Delta Exchange से candles नहीं मिलीं।" else
-                "Delta Exchange verified historical OHLC · ${candles.size} candles · ${resolution}"
+    fun deltaCandles(symbol: String = "BTCUSD", resolution: String = "5m"): Pair<List<MarketCandle>, String> =
+        try {
+            DeltaPublicClient.candles(symbol, resolution, 120)
         } catch (e: Exception) {
-            emptyList<MarketCandle>() to "Delta candles error: ${e.message ?: "unknown"}"
+            emptyList<MarketCandle>() to "Delta candles unavailable · ${e.message ?: "network error"}"
         }
-    }
 
     private fun post(path: String, payload: JSONObject, render: (JSONObject) -> String): String {
         var connection: HttpURLConnection? = null
