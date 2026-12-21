@@ -24,6 +24,7 @@ from aashu_quantum.data.delta_exchange import PUBLIC_DELTA, DeltaExchangeError
 from aashu_quantum.data.angelone_stream_client import AngelOneLTPStream
 from aashu_quantum.research.angelone_report import analyze_verified_candles
 from aashu_quantum.research.multi_timeframe_report import analyze_verified_multi_timeframe
+from aashu_quantum.research.crypto_multi_timeframe import run_crypto_multi_timeframe_research
 
 MAX_BODY_BYTES = 1_000_000
 ANGELONE_STREAM = AngelOneLTPStream(SESSION.stream_credentials)
@@ -93,7 +94,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/providers/delta/candles", "/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/risk/correlation", "/api/v1/risk/delta-correlation", "/api/v1/risk/delta-covariance", "/api/v1/risk/covariance", "/api/v1/backtest/walk-forward"}
+        allowed_post = {"/api/v1/providers/delta/candles", "/api/v1/providers/delta/multi-timeframe-research", "/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/risk/correlation", "/api/v1/risk/delta-correlation", "/api/v1/risk/delta-covariance", "/api/v1/risk/covariance", "/api/v1/backtest/walk-forward"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -120,6 +121,16 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
             payload = json.loads(raw.decode("utf-8"))
             if not isinstance(payload, dict):
                 raise ValueError("request body must be a JSON object")
+            if path == "/api/v1/providers/delta/multi-timeframe-research":
+                try:
+                    symbol = payload.get("symbol", "BTCUSD")
+                    limit = payload.get("limit", 500)
+                    if isinstance(limit, bool) or not isinstance(limit, int) or not 60 <= limit <= 500:
+                        raise ValueError("limit must be an integer between 60 and 500")
+                    report = run_crypto_multi_timeframe_research(symbol, provider=PUBLIC_DELTA, limit=limit)
+                    return _response(start_response, "200 OK", report)
+                except (DeltaExchangeError, ValueError) as exc:
+                    return _response(start_response, "400 Bad Request", {"error": str(exc)})
             if path == "/api/v1/providers/delta/candles":
                 try:
                     market = PUBLIC_DELTA.candles(
