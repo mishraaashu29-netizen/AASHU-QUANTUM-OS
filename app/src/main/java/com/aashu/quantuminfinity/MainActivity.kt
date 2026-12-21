@@ -122,7 +122,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
     val tradingPrefs = remember { context.getSharedPreferences("trader_aashu_modes", android.content.Context.MODE_PRIVATE) }
     var tradingMode by remember { mutableStateOf(tradingPrefs.getString("mode", "MANUAL") ?: "MANUAL") }
     var portfolio by remember { mutableStateOf("Portfolio dekhne ke liye Refresh dabayein.") }
-    var virtualFunds by remember { mutableStateOf(10_000.0) }
+    var virtualFunds by remember { mutableStateOf(QuantumApi.paperCashBalance()) }
     var customFunds by remember { mutableStateOf("") }
     var fundsMessage by remember { mutableStateOf("Phone-local ₹10,000 paper account · Real deposit nahi.") }
     var paperSymbol by remember { mutableStateOf("BTCUSD") }
@@ -130,6 +130,8 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var paperQuantity by remember { mutableStateOf("0.001") }
     var paperPrice by remember { mutableStateOf("") }
     var orderReport by remember { mutableStateOf("Paper order execute karne se pehle current price enter karein.") }
+    var killSwitchOn by remember { mutableStateOf(QuantumApi.killSwitchEnabled() == "ON") }
+    var tradeHistoryReport by remember { mutableStateOf("Trade history load karne ke liye Refresh Account dabayein.") }
     var positions by remember { mutableStateOf<List<PaperPosition>>(emptyList()) }
     var positionsLoaded by remember { mutableStateOf(false) }
     var positionsLoadFailed by remember { mutableStateOf(false) }
@@ -555,12 +557,21 @@ Card(
                                             positionsLoaded = true
                                             positionsLoadFailed = false
                                             virtualFunds = QuantumApi.paperCashBalance()
+                                            tradeHistoryReport = withContext(Dispatchers.IO) { QuantumApi.tradeHistory() }
                                             busy = false
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text(if (busy) "Processing..." else "Execute Paper $paperSide") }
                                 Text(orderReport, color = Ink, fontSize = 12.sp)
+                                OutlinedButton(
+                                    onClick = {
+                                        killSwitchOn = !killSwitchOn
+                                        orderReport = QuantumApi.setKillSwitch(killSwitchOn)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (killSwitchOn) "Resume Paper Trading" else "Emergency Stop · Pause Paper Trading") }
+                                Text("Kill switch: ${if (killSwitchOn) "ON · Orders blocked" else "OFF"}", color = if (killSwitchOn) Color(0xFFD9485F) else Muted, fontSize = 11.sp)
                                 Text("Manual paper fill only · 0.05% estimated fee per side · no live order.", color = Muted, fontSize = 10.sp)
                             }
                         }
@@ -574,6 +585,8 @@ Card(
                                     val refreshedPositions = withContext(Dispatchers.IO) { QuantumApi.openPositions() }
                                     portfolio = refreshedPortfolio
                                     virtualFunds = QuantumApi.paperCashBalance()
+                                    tradeHistoryReport = withContext(Dispatchers.IO) { QuantumApi.tradeHistory() }
+                                    killSwitchOn = QuantumApi.killSwitchEnabled() == "ON"
                                     positionsLoadFailed = refreshedPositions == null
                                     positionsLoaded = refreshedPositions != null
                                     positions = refreshedPositions ?: emptyList()
@@ -625,6 +638,7 @@ Card(
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(if (busy) "Calculating P&L..." else "View Total P&L") }
                         PnlSummaryCard(pnlReport)
+                        InfoCard("TRADE HISTORY", "Recent Paper Trades", tradeHistoryReport)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
