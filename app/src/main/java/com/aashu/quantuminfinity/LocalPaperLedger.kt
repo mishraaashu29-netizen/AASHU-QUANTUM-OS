@@ -151,7 +151,7 @@ internal object LocalPaperLedger {
             val cost = item.optLong("cost_paise", 0L)
             if (qty <= 0.0) null else "$symbol · Qty ${String.format(Locale.US, "%.8f", qty)} · Avg cost ${money(kotlin.math.round(cost.toDouble() / qty).toLong())}"
         }.toList().ifEmpty { listOf("No open positions") }
-        "LOCAL PAPER ACCOUNT · ₹10K base\nCash: ${money(state.getLong("cash_paise"))}\nClosed P&L after fees: ${money(state.getLong("realized_pnl_paise"))}\nFees paid: ${money(state.getLong("fees_paise"))}\nKill switch: ${if (state.optBoolean("kill_switch")) "ON" else "OFF"}\nOpen positions:\n" + holdings.joinToString("\n") +
+        return "LOCAL PAPER ACCOUNT · ₹10K base\nCash: ${money(state.getLong("cash_paise"))}\nClosed P&L after fees: ${money(state.getLong("realized_pnl_paise"))}\nFees paid: ${money(state.getLong("fees_paise"))}\nKill switch: ${if (state.optBoolean("kill_switch")) "ON" else "OFF"}\nOpen positions:\n" + holdings.joinToString("\n") +
             "\n\nPhone-local storage · Delta public data only · Live orders disabled"
     }
 
