@@ -674,7 +674,7 @@ private fun CandlestickChart(candles: List<MarketCandle>) {
                 }
             }
             if (candles.isEmpty()) {
-                Text("Abhi candles available nahi hain. Delta Exchange public data API run karke Research mein 5m Candlestick Chart load karein.", color = Muted, fontSize = 11.sp)
+                Text("Internet connection check karein aur Refresh dabayein. Market data phone se direct Delta Exchange se aata hai; Termux server required nahi.", color = Muted, fontSize = 11.sp)
             } else {
                 Text("Delta Exchange historical OHLC · ${candles.size} candles · Not real-time", color = Muted, fontSize = 10.sp)
             }
