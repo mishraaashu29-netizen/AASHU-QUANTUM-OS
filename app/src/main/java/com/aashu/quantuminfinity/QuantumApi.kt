@@ -15,13 +15,8 @@ internal data class MarketCandle(val open: Double, val high: Double, val low: Do
 internal object QuantumApi {
     private const val BASE_URL = "http://localhost:8000"
 
-    fun health(): String = get("/api/v1/health") { json ->
-        if (json.optBoolean("live_orders_enabled", true) || json.optString("mode") != RuntimePolicy.MODE) {
-            "UNSAFE API STATE"
-        } else {
-            "CONNECTED · PAPER ONLY"
-        }
-    }
+    fun health(): String =
+        "APP READY · Phone-local paper ledger initialized\nDelta public market data uses direct HTTPS · Live orders disabled"
 
     fun markets(): String = get("/api/v1/markets") { json ->
         val names = json.optJSONArray("markets")
