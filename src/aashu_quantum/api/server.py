@@ -88,6 +88,31 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
             return _response(start_response, "200 OK", ANGELONE_STREAM.latest())
         if method == "GET" and path == "/api/v1/paper/portfolio":
             return _response(start_response, "200 OK", ledger.snapshot())
+        if method == "GET" and path == "/api/v1/paper/portfolio/live-valuation":
+            portfolio = ledger.snapshot()
+            marks = {}
+            sources = {}
+            for position in portfolio["positions"]:
+                symbol = position["symbol"]
+                try:
+                    quote = PUBLIC_DELTA.ticker(symbol)
+                    if quote.get("live_verified") is True:
+                        marks[symbol] = quote["last_price"]
+                        sources[symbol] = {
+                            "provider": quote["provider"],
+                            "data_kind": quote["data_kind"],
+                            "live_verified": True,
+                        }
+                except DeltaExchangeError:
+                    sources[symbol] = {
+                        "provider": "DELTA_EXCHANGE_INDIA",
+                        "data_kind": "UNAVAILABLE",
+                        "live_verified": False,
+                    }
+            valuation = ledger.valuation(marks)
+            valuation["provider_by_symbol"] = sources
+            valuation["status"] = "LIVE_MARKS_COMPLETE" if valuation["complete"] else "PARTIAL_OR_UNAVAILABLE"
+            return _response(start_response, "200 OK", valuation)
         if method == "GET" and path == "/api/v1/paper/trades.csv":
             body = ledger.export_trades_csv().encode("utf-8")
             start_response("200 OK", [("Content-Type", "text/csv; charset=utf-8"),
