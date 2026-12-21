@@ -9,8 +9,21 @@ import kotlin.math.sqrt
  * never places orders or promises a profitable setup.
  */
 internal object LocalMarketResearch {
+    fun aggregateCandles(source: List<MarketCandle>, groupSize: Int): List<MarketCandle> {
+        require(groupSize >= 1) { "Group size must be positive" }
+        return source.chunked(groupSize).filter { it.size == groupSize }.map { group ->
+            MarketCandle(
+                open = group.first().open,
+                high = group.maxOf { it.high },
+                low = group.minOf { it.low },
+                close = group.last().close,
+                volume = group.sumOf { it.volume }
+            )
+        }
+    }
+
     fun analyze(symbol: String, timeframe: String, candles: List<MarketCandle>): String {
-        if (candles.size < 60) return "WAIT · INSUFFICIENT DATA\nNeed at least 60 valid OHLC candles; received ${candles.size}. No bias calculated."
+        if (candles.size < 30) return "WAIT · INSUFFICIENT DATA\nNeed at least 30 valid OHLC candles; received ${candles.size}. No bias calculated."
         if (candles.any { c ->
                 listOf(c.open, c.high, c.low, c.close, c.volume).any { !it.isFinite() } ||
                     minOf(c.open, c.high, c.low, c.close) <= 0.0 || c.volume < 0.0 ||
