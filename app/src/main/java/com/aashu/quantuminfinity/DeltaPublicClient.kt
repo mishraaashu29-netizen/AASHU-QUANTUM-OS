@@ -91,7 +91,7 @@ internal object DeltaPublicClient {
             val close = row.optDouble("close", Double.NaN)
             if (listOf(open, high, low, close).all { it.isFinite() && it > 0.0 } &&
                 high >= maxOf(open, close, low) && low <= minOf(open, close, high)) {
-                MarketCandle(open, high, low, close)
+                MarketCandle(open, high, low, close, row.optDouble("volume", 0.0).takeIf { it.isFinite() && it >= 0.0 } ?: 0.0)
             } else null
         }.takeLast(limit)
         if (candles.isEmpty()) return emptyList<MarketCandle>() to "Delta Exchange se valid candles nahi miliं · Research WAIT"
