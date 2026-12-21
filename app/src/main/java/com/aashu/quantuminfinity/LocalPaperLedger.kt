@@ -172,7 +172,7 @@ internal object LocalPaperLedger {
         val realized = state.getLong("realized_pnl_paise")
         val total = realized + unrealized
         val cash = state.getLong("cash_paise")
-        "कुल P&L: ${money(total)}\nखुले ट्रेड का P&L: ${money(unrealized)}\nबंद ट्रेड का P&L: ${money(realized)}\nCash: ${money(cash)}\nकुल Portfolio Value: ${money(cash + positions.keys().sumOf { symbol -> toPaise(positions.getJSONObject(symbol).getDouble("quantity") * prices.getValue(symbol)) })}\nPrices: user-entered · Live verified nahi · Fees include entry/exit estimates"
+        "कुल P&L: ${money(total)}\nखुले ट्रेड का P&L: ${money(unrealized)}\nबंद ट्रेड का P&L: ${money(realized)}\nCash: ${money(cash)}\nकुल Portfolio Value: ${money(cash + positions.keys().asSequence().sumOf { symbol -> toPaise(positions.getJSONObject(symbol).getDouble("quantity") * prices.getValue(symbol)) })}\nPrices: user-entered · Live verified nahi · Fees include entry/exit estimates"
     } catch (e: Exception) { "P&L unavailable: ${e.message ?: "invalid price"}" }
 
     @Synchronized fun tradeHistory(): String {
