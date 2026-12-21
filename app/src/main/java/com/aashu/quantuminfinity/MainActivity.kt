@@ -510,23 +510,34 @@ Card(
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("PORTFOLIO COVARIANCE & EXPOSURE", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("Not enabled in standalone mode yet", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Phone-local risk matrix integration pending. No localhost server is available on the target phone, so these metrics are withheld rather than guessed.", color = Muted, fontSize = 11.sp)
+                                Text("Phone-local daily covariance and weighted portfolio volatility", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 OutlinedTextField(
                                     value = covarianceWeights,
                                     onValueChange = { covarianceWeights = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' || ch == '-' }.take(100) },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
-                                    label = { Text("Weights in same symbol order") },
+                                    label = { Text("Weights for symbols above; total 1.00") },
                                     placeholder = { Text("0.50,0.30,0.20") }
                                 )
                                 Button(
-                                    enabled = false,
-                                    onClick = {},
+                                    enabled = !busy && correlationSymbols.split(",").map { it.trim() }.filter { it.isNotBlank() }.distinct().size in 2..5,
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            try {
+                                                val symbols = correlationSymbols.split(",").map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct().take(5)
+                                                val weights = covarianceWeights.split(",").mapNotNull { it.trim().toDoubleOrNull() }
+                                                val series = withContext(Dispatchers.IO) {
+                                                    symbols.associateWith { symbol -> QuantumApi.deltaCandles(symbol, "1d").first }
+                                                }
+                                                covarianceReport = PortfolioRiskResearch.report(series, weights)
+                                            } finally { busy = false }
+                                        }
+                                    },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text(if (busy) "Calculating..." else "Analyze Portfolio Risk") }
                                 Text(covarianceReport, color = Ink, fontSize = 12.sp)
-                                Text("Standalone covariance engine pending · no fabricated result.", color = Muted, fontSize = 11.sp)
+                                Text("Historical volatility estimate, not a forecast. Uses symbols and order entered above.", color = Muted, fontSize = 11.sp)
                             }
                         }
                         Text(
