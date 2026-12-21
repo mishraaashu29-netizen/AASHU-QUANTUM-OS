@@ -338,13 +338,13 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                 },
                                 modifier = Modifier.weight(1f),
                                 enabled = !busy
-                            ) { Text("Check API Status") }
+                            ) { Text("Check App Status") }
                         }
                         Text("NIFTY · BANK NIFTY · STOCKS · CRYPTO · GOLD · FOREX", color = Muted, fontSize = 11.sp)
                     }
                     "RESEARCH" -> {
                         Text("AI Market Research", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("Angel One se verified market candles lekar analysis karein.", color = Muted, fontSize = 13.sp)
+                        Text("Delta Exchange public historical OHLC data · On-device analysis.", color = Muted, fontSize = 13.sp)
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp),
@@ -418,7 +418,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("CROSS-ASSET CORRELATION", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("Delta Exchange · Daily candles", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Not enabled in standalone mode yet", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                                 OutlinedTextField(
                                     value = correlationSymbols,
                                     onValueChange = { correlationSymbols = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == ',' || ch == '-' }.take(120) },
@@ -428,7 +428,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                     placeholder = { Text("BTCUSD,ETHUSD,SOLUSD") }
                                 )
                                 Button(
-                                    enabled = !busy,
+                                    enabled = false,
                                     onClick = {
                                         busy = true
                                         scope.launch {
@@ -441,7 +441,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text(if (busy) "Analyzing..." else "Analyze Correlation") }
                                 Text(deltaCorrelationReport, color = Ink, fontSize = 12.sp)
-                                Text("7/14/30/60/90 day Pearson matrix · timestamps aligned · research only. Data kam ya mismatch ho to result block hoga.", color = Muted, fontSize = 11.sp)
+                                Text("Standalone correlation engine pending · no fabricated result.", color = Muted, fontSize = 11.sp)
                             }
                         }
 Card(
@@ -451,8 +451,8 @@ Card(
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("PORTFOLIO COVARIANCE & EXPOSURE", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("Delta historical daily closes", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Symbols upar wale correlation panel se liye jayenge. Weights signed equity fractions hain; short exposure ke liye negative value use karein.", color = Muted, fontSize = 11.sp)
+                                Text("Not enabled in standalone mode yet", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Phone-local risk matrix integration pending. No localhost server is available on the target phone, so these metrics are withheld rather than guessed.", color = Muted, fontSize = 11.sp)
                                 OutlinedTextField(
                                     value = covarianceWeights,
                                     onValueChange = { covarianceWeights = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' || ch == '-' }.take(100) },
@@ -462,7 +462,7 @@ Card(
                                     placeholder = { Text("0.50,0.30,0.20") }
                                 )
                                 Button(
-                                    enabled = !busy,
+                                    enabled = false,
                                     onClick = {
                                         busy = true
                                         scope.launch {
@@ -475,7 +475,7 @@ Card(
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text(if (busy) "Calculating..." else "Analyze Portfolio Risk") }
                                 Text(covarianceReport, color = Ink, fontSize = 12.sp)
-                                Text("Gross/net weights, covariance volatility and pair correlation. Daily volatility is not annualized; not a trade signal.", color = Muted, fontSize = 11.sp)
+                                Text("Standalone covariance engine pending · no fabricated result.", color = Muted, fontSize = 11.sp)
                             }
                         }
                         Text(
