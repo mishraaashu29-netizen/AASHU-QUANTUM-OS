@@ -121,10 +121,6 @@ private fun QuantumApp(openResearch: Boolean = false) {
     val tradingPrefs = remember { context.getSharedPreferences("trader_aashu_modes", android.content.Context.MODE_PRIVATE) }
     var tradingMode by remember { mutableStateOf(tradingPrefs.getString("mode", "MANUAL") ?: "MANUAL") }
     var portfolio by remember { mutableStateOf("Portfolio dekhne ke liye Refresh dabayein.") }
-    val fundsPrefs = remember { context.getSharedPreferences("aashu_virtual_funds", android.content.Context.MODE_PRIVATE) }
-    var virtualFunds by remember { mutableStateOf(fundsPrefs.getLong("balance_paise", 100000L) / 100.0) }
-    var customFunds by remember { mutableStateOf("") }
-    var fundsMessage by remember { mutableStateOf("Ye alag local virtual balance hai; broker ya server balance nahi.") }
     var positions by remember { mutableStateOf<List<PaperPosition>>(emptyList()) }
     var positionsLoaded by remember { mutableStateOf(false) }
     var positionsLoadFailed by remember { mutableStateOf(false) }
@@ -462,60 +458,10 @@ Card(
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = Panel)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("VIRTUAL FUNDS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("₹" + "%.2f".format(virtualFunds), color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                                Text("Paper Trading ke liye virtual balance", color = Muted, fontSize = 12.sp)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    listOf(500, 1000, 5000).forEach { amount ->
-                                        OutlinedButton(
-                                            onClick = {
-                                                virtualFunds += amount
-                                                fundsPrefs.edit().putLong("balance_paise", (virtualFunds * 100).toLong()).apply()
-                                                fundsMessage = "₹$amount virtual funds add ho gaye."
-                                            },
-                                            modifier = Modifier.weight(1f),
-                                            enabled = !busy
-                                        ) { Text("+₹$amount") }
-                                    }
-                                }
-                                OutlinedTextField(
-                                    value = customFunds,
-                                    onValueChange = { customFunds = it.filter { ch -> ch.isDigit() || ch == '.' }.take(10) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    label = { Text("Custom amount (₹)") },
-                                    placeholder = { Text("Example: 2500") }
-                                )
-                                Button(
-                                    onClick = {
-                                        val amount = customFunds.toDoubleOrNull()
-                                        if (amount != null && amount.isFinite() && amount > 0.0 && amount <= 10000000.0) {
-                                            virtualFunds += amount
-                                            fundsPrefs.edit().putLong("balance_paise", (virtualFunds * 100).toLong()).apply()
-                                            fundsMessage = "₹" + "%.2f".format(amount) + " virtual funds add ho gaye."
-                                            customFunds = ""
-                                        } else {
-                                            fundsMessage = "Valid amount ₹1 se ₹1,00,00,000 ke beech enter karein."
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = !busy
-                                ) { Text("Add Virtual Funds") }
-                                Text(fundsMessage, color = Muted, fontSize = 11.sp)
-                                Text("Note: Ye demo balance sirf is phone mein save hota hai. Ye real deposit nahi hai aur backend Paper Account balance ko change nahi karta.", color = Muted, fontSize = 11.sp)
-                            }
-                        }
-                        InfoCard("PAPER ACCOUNT", "Virtual Portfolio", portfolio)
-                        Button(
-                            enabled = !busy,
-                            onClick = {
-                                busy = true
-                                scope.launch {
-                                    val refreshedPortfolio = withContext(Dispatchers.IO) { QuantumApi.portfolio() }
-                                    val refreshedPositions = withContext(Dispatchers.IO) { QuantumApi.openPositions() }
+                                         Text("My Paper Account", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Backend se connected ₹10,000 paper account · server balance is the single source of truth.", color = Muted, fontSize = 13.sp)
+                        InfoCard("PAPER ACCOUNT · PAPER ONLY", "Server Portfolio", portfolio)
+ers.IO) { QuantumApi.openPositions() }
                                     portfolio = refreshedPortfolio
                                     positionsLoadFailed = refreshedPositions == null
                                     positionsLoaded = refreshedPositions != null
