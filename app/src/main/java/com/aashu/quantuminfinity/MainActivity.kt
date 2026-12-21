@@ -111,10 +111,8 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var covarianceReport by remember { mutableStateOf("Portfolio risk estimate ke liye Analyze dabayein.") }
     var streamExchange by remember { mutableStateOf("NSE") }
     var streamToken by remember { mutableStateOf("") }
-    var streamReport by remember { mutableStateOf("Angel One connect hone ke baad verified instrument token enter karein.") }
     var chartCandles by remember { mutableStateOf<List<MarketCandle>>(emptyList()) }
     var chartStatus by remember { mutableStateOf("5-minute historical candles load karein.") }
-    var streamActive by remember { mutableStateOf(false) }
     var researchReport by remember { mutableStateOf("5-minute historical candles se research report banayein.") }
     var localResearchReport by remember { mutableStateOf("Delta OHLC candles load karke on-device analysis run karein.") }
     var multiTimeframeReport by remember { mutableStateOf("5m + 15m + 1h aur SMC confluence check karein.") }
@@ -180,14 +178,6 @@ private fun QuantumApp(openResearch: Boolean = false) {
             } finally {
                 busy = false
             }
-        }
-    }
-
-    LaunchedEffect(streamActive, tab) {
-        while (streamActive && tab == "RESEARCH") {
-            delay(2000)
-            val latest = withContext(Dispatchers.IO) { QuantumApi.angelOneStreamLatest() }
-            streamReport = latest
         }
     }
 
