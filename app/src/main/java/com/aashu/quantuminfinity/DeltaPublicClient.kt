@@ -61,7 +61,21 @@ internal object DeltaPublicClient {
         }
         require(limit in 1..500) { "Invalid candle limit" }
         val end = System.currentTimeMillis() / 1000L
-        val start = end - 24L * 60L * 60L
+        val lookbackDays = when (resolution) {
+            "1m" -> 3L
+            "3m" -> 7L
+            "5m" -> 14L
+            "15m" -> 30L
+            "30m" -> 45L
+            "1h" -> 90L
+            "2h" -> 180L
+            "4h", "6h" -> 365L
+            "1d" -> 400L
+            "1w" -> 1_095L
+            "2w" -> 1_825L
+            else -> 14L
+        }
+        val start = end - lookbackDays * 24L * 60L * 60L
         val query = "resolution=${URLEncoder.encode(resolution, "UTF-8")}&symbol=${URLEncoder.encode(clean, "UTF-8")}&start=$start&end=$end"
         val rows = get("/v2/history/candles?$query").optJSONArray("result")
             ?: throw IllegalStateException("Historical candles missing")
