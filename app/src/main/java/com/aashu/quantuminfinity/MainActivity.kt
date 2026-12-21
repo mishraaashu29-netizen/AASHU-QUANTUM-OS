@@ -340,7 +340,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                 enabled = !busy
                             ) { Text("Check App Status") }
                         }
-                        Text("NIFTY · BANK NIFTY · STOCKS · CRYPTO · GOLD · FOREX", color = Muted, fontSize = 11.sp)
+                        Text("DELTA EXCHANGE · PUBLIC CRYPTO MARKET DATA · PAPER ONLY", color = Muted, fontSize = 11.sp)
                     }
                     "RESEARCH" -> {
                         Text("AI Market Research", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -562,7 +562,7 @@ Card(
                                     value = paperPrice,
                                     onValueChange = { paperPrice = it.filter { ch -> ch.isDigit() || ch == '.' }.take(20) },
                                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                                    label = { Text("Execution price (₹)") }
+                                    label = { Text("Execution price (₹, converted manually)") }
                                 )
                                 Button(
                                     enabled = !busy && paperSymbol.length >= 2 && paperQuantity.toDoubleOrNull()?.let { it > 0.0 } == true && paperPrice.toDoubleOrNull()?.let { it > 0.0 } == true,
@@ -592,7 +592,7 @@ Card(
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text(if (killSwitchOn) "Resume Paper Trading" else "Emergency Stop · Pause Paper Trading") }
                                 Text("Kill switch: ${if (killSwitchOn) "ON · Orders blocked" else "OFF"}", color = if (killSwitchOn) Color(0xFFD9485F) else Muted, fontSize = 11.sp)
-                                Text("Manual paper fill only · 0.05% estimated fee per side · no live order.", color = Muted, fontSize = 10.sp)
+                                Text("Simulation only: INR notional, 0.05% assumed fee per side. Delta quote currency is NOT auto-converted; enter an INR-converted reference price. No leverage, contract multiplier, funding or slippage model. No live order.", color = Muted, fontSize = 10.sp)
                             }
                         }
                         InfoCard("PAPER ACCOUNT", "Phone-local Portfolio", portfolio)
