@@ -116,6 +116,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var chartStatus by remember { mutableStateOf("5-minute historical candles load karein.") }
     var streamActive by remember { mutableStateOf(false) }
     var researchReport by remember { mutableStateOf("5-minute historical candles se research report banayein.") }
+    var localResearchReport by remember { mutableStateOf("Delta OHLC candles load karke on-device analysis run karein.") }
     var multiTimeframeReport by remember { mutableStateOf("5m + 15m + 1h aur SMC confluence check karein.") }
     var apiStatus by remember { mutableStateOf("Abhi check nahi hua") }
     var engineEnabled by remember { mutableStateOf(false) }
@@ -389,6 +390,25 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                 Text(chartStatus, color = Muted, fontSize = 12.sp)
                                 CandlestickChart(chartCandles)
                                 Text("Delta Exchange public historical OHLC candles · Live orders disabled", color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("ON-DEVICE TECHNICAL RESEARCH", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("EMA20 / EMA50 · RSI14 · ATR14 · Support / Resistance", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Button(
+                                    enabled = !busy && chartCandles.size >= 60,
+                                    onClick = {
+                                        localResearchReport = LocalMarketResearch.analyze(deltaSymbol, "5m", chartCandles)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Run Local Research") }
+                                Text(localResearchReport, color = Ink, fontSize = 12.sp)
+                                Text("Phone par calculate hota hai; internet/Termux backend ki zaroorat nahi. Volume/VWAP aur SMC confirmation current OHLC feed mein available nahi, isliye trade entry/SL/target nahi banaye jaate.", color = Muted, fontSize = 11.sp)
                             }
                         }
                         Card(
