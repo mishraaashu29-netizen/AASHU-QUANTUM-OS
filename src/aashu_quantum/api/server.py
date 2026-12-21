@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -54,7 +55,10 @@ def _static_response(start_response: Callable[..., Any], path: Path, content_typ
 
 
 def create_app(database_path: str | Path | None = None) -> Callable[..., Iterable[bytes]]:
-    ledger = PaperLedger(database_path)
+    # Keep the 10K practice account isolated by selecting its own DB path and
+    # starting balance at process launch. Existing databases are never reset.
+    starting_cash = float(os.environ.get("AASHU_QUANTUM_STARTING_CASH", "100000"))
+    ledger = PaperLedger(database_path, starting_cash=starting_cash)
 
     def app(environ: Mapping[str, Any], start_response: Callable[..., Any]) -> list[bytes]:
         method = str(environ.get("REQUEST_METHOD", "GET")).upper()
