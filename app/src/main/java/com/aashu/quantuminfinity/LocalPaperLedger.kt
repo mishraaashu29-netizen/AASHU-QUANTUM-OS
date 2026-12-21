@@ -102,20 +102,26 @@ internal object LocalPaperLedger {
         } else {
             require(old != null && old.optDouble("quantity", 0.0) + 1e-10 >= qty) { "Sell quantity open position se zyada hai." }
             val oldQty = old.getDouble("quantity")
+            // If the requested quantity differs only by floating-point dust, close exactly
+            // the held quantity so cost allocation and the trade record cannot overshoot.
+            val executedQty = if (qty > oldQty) oldQty else qty
+            val executedNotional = executedQty * price
+            val executedFee = toPaise(executedNotional * FEE_RATE)
             val oldCostPaise = old.getLong("cost_paise")
             val averageCost = oldCostPaise.toDouble() / oldQty
-            val allocatedCost = kotlin.math.round(averageCost * qty).toLong()
-            val proceeds = toPaise(notional) - fee
+            val allocatedCost = if (executedQty == oldQty) oldCostPaise
+                else kotlin.math.round(averageCost * executedQty).toLong().coerceIn(0L, oldCostPaise)
+            val proceeds = toPaise(executedNotional) - executedFee
             require(proceeds >= 0L) { "Invalid sell proceeds." }
             val realized = proceeds - allocatedCost
-            val remainingQty = (oldQty - qty).coerceAtLeast(0.0)
+            val remainingQty = (oldQty - executedQty).coerceAtLeast(0.0)
             if (remainingQty <= 1e-9) positions.remove(symbol)
             else positions.put(symbol, JSONObject().put("quantity", remainingQty)
-                .put("cost_paise", (oldCostPaise - allocatedCost).coerceAtLeast(0L)))
+                .put("cost_paise", oldCostPaise - allocatedCost))
             state.put("cash_paise", cash + proceeds)
-            state.put("fees_paise", feeTotal)
+            state.put("fees_paise", state.getLong("fees_paise") + executedFee)
             state.put("realized_pnl_paise", state.getLong("realized_pnl_paise") + realized)
-            trades.put(trade(time, symbol, side, qty, price, fee, rupees(realized)))
+            trades.put(trade(time, symbol, side, executedQty, price, executedFee, rupees(realized)))
         }
         write(state)
         val avg = positions.optJSONObject(symbol)?.let {
