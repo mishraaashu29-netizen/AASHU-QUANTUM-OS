@@ -116,6 +116,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var streamExchange by remember { mutableStateOf("NSE") }
     var streamToken by remember { mutableStateOf("") }
     var chartCandles by remember { mutableStateOf<List<MarketCandle>>(emptyList()) }
+    val smcChartData = remember(chartCandles) { SmcChartData.fromCandles(chartCandles) }
     var chartStatus by remember { mutableStateOf("5-minute historical candles load karein.") }
     var researchReport by remember { mutableStateOf("5-minute historical candles se research report banayein.") }
     var localResearchReport by remember { mutableStateOf("Delta OHLC candles load karke on-device analysis run karein.") }
@@ -283,7 +284,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                 Text("MARKET CHART · $deltaSymbol", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text(deltaTickerReport, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 Text(chartStatus, color = Muted, fontSize = 11.sp)
-                                CandlestickChart(chartCandles)
+                                if (smcChartData != null) SmcChart(smcChartData) else CandlestickChart(chartCandles)
                                 OutlinedButton(
                                     onClick = {
                                         busy = true
