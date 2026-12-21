@@ -4,7 +4,7 @@ Fetches public candles only. It never creates or submits orders.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+from datetime import datetime, timezone
 from typing import Any
 
 from aashu_quantum.data.delta_exchange import DeltaExchangePublic, DeltaExchangeError
@@ -40,7 +40,18 @@ def run_crypto_multi_timeframe_research(
             market = client.candles(normalized, resolution=source, limit=limit)
             candles = market["candles"]
             if aggregate_seconds is not None:
-                aggregated = aggregate_candles(candles, aggregate_seconds)
+                # Delta returns Unix-second timestamps; the shared aggregator
+                # deliberately accepts canonical timezone-aware ISO-8601 only.
+                canonical = [
+                    {
+                        **row,
+                        "timestamp": datetime.fromtimestamp(
+                            int(row["timestamp"]), tz=timezone.utc
+                        ).isoformat().replace("+00:00", "Z"),
+                    }
+                    for row in candles
+                ]
+                aggregated = aggregate_candles(canonical, aggregate_seconds)
                 candles = aggregated["candles"]
                 aggregation = {
                     "method": "STRICT_OHLCV_AGGREGATION",
