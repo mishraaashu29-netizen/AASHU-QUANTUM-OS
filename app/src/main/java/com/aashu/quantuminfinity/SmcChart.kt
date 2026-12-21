@@ -135,14 +135,18 @@ internal fun SmcChart(data: SmcChartData) {
                 if (flags.chochBullish || flags.chochBearish) drawCircle(Choch, 4.5f, Offset(centerX, top + 5f))
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LegendDot(Bull, "BOS")
-            LegendDot(Choch, "CHOCH")
-            LegendDot(Fvg, "FVG")
-            LegendDot(EmaFast, "EMA20")
-            LegendDot(EmaSlow, "EMA50")
-            LegendDot(Color(0xFFDC8B32), "Resistance")
-            LegendDot(Color(0xFF16865D), "Support")
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                LegendDot(Bull, "BOS")
+                LegendDot(Choch, "CHOCH")
+                LegendDot(Fvg, "FVG")
+                LegendDot(EmaFast, "EMA20")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                LegendDot(EmaSlow, "EMA50")
+                LegendDot(Color(0xFFDC8B32), "Resistance")
+                LegendDot(Color(0xFF16865D), "Support")
+            }
         }
         Text("S/R · recent 20-candle high/low · context levels only", color = Color(0xFF9DB0C7), fontSize = 10.sp)
         Text("EMA20 $latestEma20  ·  EMA50 $latestEma50", color = Color(0xFFCAD7E5), fontSize = 11.sp)
