@@ -259,7 +259,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                     }
                                 }
                                 Text(
-                                    if (tradingMode == "MANUAL") "MANUAL · AI signal dega; BUY/SELL se pehle aapka confirmation zaroori hoga."
+                                    if (tradingMode == "MANUAL") "MANUAL · Local technical report dekhein; BUY/SELL ka decision aap khud confirm karein."
                                     else "AUTO · Mode selection save hai, lekin automatic execution abhi LOCKED hai. Pehle paper engine, risk checks aur account connection validate honge.",
                                     color = Ink, fontSize = 12.sp
                                 )
@@ -308,11 +308,11 @@ private fun QuantumApp(openResearch: Boolean = false) {
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
                             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("AI MARKET ANALYSIS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("LOCAL TECHNICAL RESEARCH", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text(if (engineEnabled) "Research mode ON" else "Research mode OFF", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     if (engineEnabled) "Ye sirf mode preference hai; automatic live scanning abhi active nahi hai."
-                                    else "AI report run karne ke liye Research screen open karein.",
+                                    else "Local technical report run karne ke liye Research screen open karein.",
                                     color = Muted, fontSize = 12.sp
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -366,7 +366,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                         Text("DELTA EXCHANGE · PUBLIC CRYPTO MARKET DATA · PAPER ONLY", color = Muted, fontSize = 11.sp)
                     }
                     "RESEARCH" -> {
-                        Text("AI Market Research", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("Market Research", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         Text("Delta Exchange public historical OHLC data · On-device analysis.", color = Muted, fontSize = 13.sp)
                         Card(
                             modifier = Modifier.fillMaxWidth(),
