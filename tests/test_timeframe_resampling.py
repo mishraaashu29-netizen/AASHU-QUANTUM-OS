@@ -65,7 +65,7 @@ def test_one_candle_cannot_establish_source_cadence():
 
 def test_unsupported_and_boolean_intervals_are_rejected():
     with pytest.raises(ValueError, match="unsupported"):
-        aggregate_candles(rows(), 120)
+        aggregate_candles(rows(), 420)
     with pytest.raises(ValueError, match="integer"):
         aggregate_candles(rows(), True)
 
