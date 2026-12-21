@@ -97,6 +97,14 @@ internal fun SmcChart(data: SmcChartData) {
                 val lineY = top + plotHeight * index / 3f
                 drawLine(ChartGrid, Offset(0f, lineY), Offset(size.width, lineY), strokeWidth = 1f)
             }
+            // Recent 20-candle range levels are context markers, not guaranteed reversal zones.
+            val srWindow = visible.candles.takeLast(20)
+            if (srWindow.isNotEmpty()) {
+                val resistance = srWindow.maxOf { it.high }
+                val support = srWindow.minOf { it.low }
+                drawLine(Color(0xFFDC8B32), Offset(0f, y(resistance)), Offset(size.width, y(resistance)), strokeWidth = 1.5f)
+                drawLine(Color(0xFF16865D), Offset(0f, y(support)), Offset(size.width, y(support)), strokeWidth = 1.5f)
+            }
             val step = size.width / visible.candles.size.coerceAtLeast(1)
             val bodyWidth = (step * 0.58f).coerceAtLeast(2f)
             visible.candles.forEachIndexed { index, candle ->
@@ -127,13 +135,24 @@ internal fun SmcChart(data: SmcChartData) {
                 if (flags.chochBullish || flags.chochBearish) drawCircle(Choch, 4.5f, Offset(centerX, top + 5f))
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LegendDot(Bull, "BOS")
-            LegendDot(Choch, "CHOCH")
-            LegendDot(Fvg, "FVG")
-            LegendDot(EmaFast, "EMA20")
-            LegendDot(EmaSlow, "EMA50")
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
+                LegendDot(Bull, "BOS")
+                LegendDot(Choch, "CHOCH")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
+                LegendDot(Fvg, "FVG")
+                LegendDot(EmaFast, "EMA20")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
+                LegendDot(EmaSlow, "EMA50")
+                LegendDot(Color(0xFFDC8B32), "Resistance")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
+                LegendDot(Color(0xFF16865D), "Support")
+            }
         }
+        Text("S/R · recent 20-candle high/low · context levels only", color = Color(0xFF9DB0C7), fontSize = 10.sp)
         Text("EMA20 $latestEma20  ·  EMA50 $latestEma50", color = Color(0xFFCAD7E5), fontSize = 11.sp)
         Text("RSI 14 · $latestRsi", color = Color(0xFF59D6E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
         IndicatorPanel(visible.rsi14, fixedMin = 0.0, fixedMax = 100.0, reference = listOf(30.0, 50.0, 70.0), color = Choch)

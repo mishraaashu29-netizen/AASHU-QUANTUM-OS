@@ -5,10 +5,16 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -71,6 +78,7 @@ internal data class PaperPosition(val symbol: String, val quantity: Double, val 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LocalPaperLedger.initialize(applicationContext)
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 8103)
         }
@@ -90,7 +98,7 @@ class MainActivity : ComponentActivity() {
 private fun QuantumApp(openResearch: Boolean = false) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var tab by remember { mutableStateOf(if (openResearch) "RESEARCH" else "HOME") }
+    var tab by remember { mutableStateOf("HOME") }
     var targetPackage by remember { mutableStateOf(context.getSharedPreferences(TradingAppWatchService.PREFS, android.content.Context.MODE_PRIVATE).getString(TradingAppWatchService.KEY_TARGET_PACKAGE, "") ?: "") }
     var setupStatus by remember { mutableStateOf("Selected trading app ka package name save karein.") }
     var angelApiKey by remember { mutableStateOf("") }
@@ -110,21 +118,28 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var covarianceReport by remember { mutableStateOf("Portfolio risk estimate ke liye Analyze dabayein.") }
     var streamExchange by remember { mutableStateOf("NSE") }
     var streamToken by remember { mutableStateOf("") }
-    var streamReport by remember { mutableStateOf("Angel One connect hone ke baad verified instrument token enter karein.") }
     var chartCandles by remember { mutableStateOf<List<MarketCandle>>(emptyList()) }
+    val smcChartData = remember(chartCandles) { SmcChartData.fromCandles(chartCandles) }
     var chartStatus by remember { mutableStateOf("5-minute historical candles load karein.") }
-    var streamActive by remember { mutableStateOf(false) }
     var researchReport by remember { mutableStateOf("5-minute historical candles se research report banayein.") }
-    var multiTimeframeReport by remember { mutableStateOf("5m + 15m + 1h aur SMC confluence check karein.") }
+    var localResearchReport by remember { mutableStateOf("Delta OHLC candles load karke on-device analysis run karein.") }
+    var multiTimeframeReport by remember { mutableStateOf("Auto scanner start hone ka intezar hai.") }
+    var autoScanReport by remember { mutableStateOf("AUTO SCANNER · Market data load ho raha hai...") }
     var apiStatus by remember { mutableStateOf("Abhi check nahi hua") }
     var engineEnabled by remember { mutableStateOf(false) }
     val tradingPrefs = remember { context.getSharedPreferences("trader_aashu_modes", android.content.Context.MODE_PRIVATE) }
-    var tradingMode by remember { mutableStateOf(tradingPrefs.getString("mode", "MANUAL") ?: "MANUAL") }
+    var tradingMode by remember { mutableStateOf(tradingPrefs.getString("mode", "AUTO") ?: "AUTO") }
     var portfolio by remember { mutableStateOf("Portfolio dekhne ke liye Refresh dabayein.") }
-    val fundsPrefs = remember { context.getSharedPreferences("aashu_virtual_funds", android.content.Context.MODE_PRIVATE) }
-    var virtualFunds by remember { mutableStateOf(fundsPrefs.getLong("balance_paise", 100000L) / 100.0) }
+    var virtualFunds by remember { mutableStateOf(QuantumApi.paperCashBalance()) }
     var customFunds by remember { mutableStateOf("") }
-    var fundsMessage by remember { mutableStateOf("Ye alag local virtual balance hai; broker ya server balance nahi.") }
+    var fundsMessage by remember { mutableStateOf("Phone-local ₹10,000 paper account · Real deposit nahi.") }
+    var paperSymbol by remember { mutableStateOf("BTCUSD") }
+    var paperSide by remember { mutableStateOf("BUY") }
+    var paperQuantity by remember { mutableStateOf("0.001") }
+    var paperPrice by remember { mutableStateOf("") }
+    var orderReport by remember { mutableStateOf("Paper order execute karne se pehle current price enter karein.") }
+    var killSwitchOn by remember { mutableStateOf(QuantumApi.killSwitchEnabled() == "ON") }
+    var tradeHistoryReport by remember { mutableStateOf("Trade history load karne ke liye Refresh Account dabayein.") }
     var positions by remember { mutableStateOf<List<PaperPosition>>(emptyList()) }
     var positionsLoaded by remember { mutableStateOf(false) }
     var positionsLoadFailed by remember { mutableStateOf(false) }
@@ -142,72 +157,122 @@ private fun QuantumApp(openResearch: Boolean = false) {
         deltaTickerReport = withContext(Dispatchers.IO) { QuantumApi.deltaTicker(deltaSymbol) }
     }
 
-    LaunchedEffect(streamActive, tab) {
-        while (streamActive && tab == "RESEARCH") {
-            delay(2000)
-            val latest = withContext(Dispatchers.IO) { QuantumApi.angelOneStreamLatest() }
-            streamReport = latest
+    LaunchedEffect(tab, tradingMode, deltaSymbol) {
+        if (tab == "HOME" && tradingMode == "AUTO") {
+            while (true) {
+                try {
+                    val scan = withContext(Dispatchers.IO) {
+                        val five = QuantumApi.deltaCandles(deltaSymbol, "5m")
+                        val fifteen = QuantumApi.deltaCandles(deltaSymbol, "15m")
+                        val ticker = QuantumApi.deltaTicker(deltaSymbol)
+                        Triple(five, fifteen, ticker)
+                    }
+                    chartCandles = scan.first.first
+                    chartStatus = scan.first.second
+                    deltaTickerReport = scan.third
+                    val fiveCandles = scan.first.first
+                    val tenCandles = LocalMarketResearch.aggregateCandles(fiveCandles, 2)
+                    val fiftyCandles = LocalMarketResearch.aggregateCandles(fiveCandles, 10)
+                    val reports = listOf(
+                        "5m" to LocalMarketResearch.analyze(deltaSymbol, "5m", fiveCandles),
+                        "10m" to LocalMarketResearch.analyze(deltaSymbol, "10m", tenCandles),
+                        "15m" to LocalMarketResearch.analyze(deltaSymbol, "15m", scan.second.first),
+                        "50m" to LocalMarketResearch.analyze(deltaSymbol, "50m", fiftyCandles)
+                    )
+                    val decisions = reports.map { (tf, report) ->
+                        val decision = report.lineSequence().firstOrNull { it.startsWith("Decision:") } ?: "Decision: WAIT"
+                        tf + " · " + decision.removePrefix("Decision: ")
+                    }
+                    val valid = reports.all { it.second.startsWith("LOCAL QUANT RESEARCH") }
+                    autoScanReport = if (!valid) {
+                        "AUTO SCAN · WAIT\n" + decisions.joinToString("\n") + "\nData incomplete; koi setup confirm nahi."
+                    } else {
+                        "AUTO SCAN · MULTI-TIMEFRAME REPORT\n" + decisions.joinToString("\n") +
+                            "\n\nIndicators: EMA20/50, RSI14, MACD, ATR, VWAP, SMC structure aur recent support/resistance. Mixed signals par WAIT. Live order disabled."
+                    }
+                } catch (e: Exception) {
+                    autoScanReport = "AUTO SCAN · WAIT\nMarket data unavailable: " + (e.message ?: "connection error") + ". Purana signal use na karein."
+                }
+                delay(60_000)
+            }
+        }
+    }
+    LaunchedEffect(tab) {
+        if (tab == "PORTFOLIO") {
+            busy = true
+            try {
+                val account = withContext(Dispatchers.IO) {
+                    val loadedPositions = QuantumApi.openPositions()
+                    listOf(
+                        QuantumApi.portfolio(),
+                        QuantumApi.paperCashBalance().toString(),
+                        QuantumApi.tradeHistory(),
+                        QuantumApi.killSwitchEnabled(),
+                        loadedPositions?.let { "OK" } ?: "FAILED"
+                    ) to loadedPositions
+                }
+                portfolio = account.first[0]
+                virtualFunds = account.first[1].toDoubleOrNull() ?: virtualFunds
+                tradeHistoryReport = account.first[2]
+                killSwitchOn = account.first[3] == "ON"
+                positionsLoadFailed = account.first[4] == "FAILED"
+                positionsLoaded = !positionsLoadFailed
+                positions = account.second ?: emptyList()
+                priceInputs.clear()
+                pnlReport = if (positionsLoadFailed) {
+                    "Account data load nahi hua. Dobara Refresh karein; total P&L available nahi hai."
+                } else {
+                    "Har open position ka current price enter karke total P&L dekhein."
+                }
+            } finally {
+                busy = false
+            }
         }
     }
 
     MaterialTheme(colorScheme = ProfessionalColors) {
         Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
             Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("TRADER AASHU", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("PROFESSIONAL MARKET INTELLIGENCE", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    listOf("HOME" to "Home", "RESEARCH" to "Research", "PORTFOLIO" to "Account", "SETUP" to "Setup").forEach { (key, label) ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Image(
+                        painter = painterResource(id = R.drawable.trader_aashu_logo),
+                        contentDescription = "TRADER AASHU personal logo",
+                        modifier = Modifier.size(54.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("TRADER AASHU", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                        Text("AASHU QUANTUM OS", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("PROFESSIONAL MARKET INTELLIGENCE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("HOME" to "Home", "PORTFOLIO" to "Account").forEach { (key, label) ->
                         if (tab == key) {
-                            Button(onClick = { tab = key }, modifier = Modifier.weight(1f), enabled = !busy) { Text(label) }
+                            Button(onClick = { tab = key }, modifier = Modifier.weight(1f), enabled = !busy, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 9.dp)) { Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false) }
                         } else {
-                            OutlinedButton(onClick = { tab = key }, modifier = Modifier.weight(1f), enabled = !busy) { Text(label) }
+                            OutlinedButton(onClick = { tab = key }, modifier = Modifier.weight(1f), enabled = !busy, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 9.dp)) { Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false) }
                         }
                     }
                 }
 
                 when (tab) {
-                    "SETUP" -> {
-                        Text("Delta Exchange Connection", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text("Public market data ke liye API key, PIN, TOTP ya Static IP ki zaroorat nahi.", color = Muted, fontSize = 12.sp)
-                        Button(enabled = !busy, onClick = {
-                            busy = true
-                            scope.launch {
-                                deltaStatus = withContext(Dispatchers.IO) { QuantumApi.deltaStatus() }
-                                deltaTickerReport = withContext(Dispatchers.IO) { QuantumApi.deltaTicker(deltaSymbol) }
-                                busy = false
-                            }
-                        }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Checking..." else "Check Delta Exchange") }
-                        InfoCard("DELTA EXCHANGE INDIA", deltaStatus, "Public read-only market data. API credentials save nahi hote aur koi live order place nahi hoga.")
-                        Text("Market: Delta Exchange India · Product: $deltaSymbol", color = Ink, fontSize = 13.sp)
-                        Text("Safety: shuruat mein sirf verified public data aur Paper Trading use karein.", color = Muted, fontSize = 11.sp)
-                        androidx.compose.material3.HorizontalDivider()
-                        Text("Trading App Watch", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text("Selected trading app open hone par AASHU ek research reminder bhejega.", color = Muted, fontSize = 13.sp)
-                        OutlinedTextField(
-                            value = targetPackage,
-                            onValueChange = { targetPackage = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text("Trading app package name") },
-                            placeholder = { Text("Example: com.example.trading") }
-                        )
-                        Button(onClick = {
-                            context.getSharedPreferences(TradingAppWatchService.PREFS, android.content.Context.MODE_PRIVATE)
-                                .edit().putString(TradingAppWatchService.KEY_TARGET_PACKAGE, targetPackage.trim()).apply()
-                            setupStatus = if (targetPackage.isBlank()) "Watch OFF hai. Package name blank hai." else "Package save ho gaya. Ab neeche Accessibility Service ON karein."
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Save Trading App") }
-                        OutlinedButton(onClick = { context.startActivity(android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Open Android Accessibility Settings")
-                        }
-                        InfoCard("Status", "Opt-in Watch", setupStatus + " Ye service sirf foreground app ka package name dekhti hai; screen text ya screenshot read nahi karti.")
-                        Text("Note: Android mein is feature ko aapko khud ON karna hoga. Ye sirf reminder deta hai; screenshot capture ya trade automatically nahi karta.", color = Muted, fontSize = 12.sp)
-                    }
                     "HOME" -> {
                         Text("Welcome, Trader 👋", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Text("Aaj ka market research aur aapka paper account", color = Muted, fontSize = 13.sp)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("AUTOMATIC MARKET SCANNER", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(autoScanReport, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("5m, 10m, 15m aur 50m analysis automatically refresh hota hai. 10m/50m candles verified 5m candles se locally aggregate hoti hain. App Home par khula aur Auto mode ON hona zaroori hai.", color = Muted, fontSize = 11.sp)
+                            }
+                        }
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp),
@@ -228,13 +293,13 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                     }
                                 }
                                 Text(
-                                    if (tradingMode == "MANUAL") "MANUAL · AI signal dega; BUY/SELL se pehle aapka confirmation zaroori hoga."
-                                    else "AUTO · Mode selection save hai, lekin automatic execution abhi LOCKED hai. Pehle paper engine, risk checks aur account connection validate honge.",
+                                    if (tradingMode == "MANUAL") "MANUAL · Scanner report dekhein; paper trade ka decision aap khud confirm karein."
+                                    else "AUTO · 5m, 10m, 15m aur 50m timeframe khud scan honge; signals aur indicators Home par milenge.",
                                     color = Ink, fontSize = 12.sp
                                 )
                                 Text(
                                     if (tradingMode == "MANUAL") "Live order automatically place nahi hoga."
-                                    else "Auto Trading default OFF · Daily loss limit · Per-trade risk cap · Stop-Loss · Emergency Stop required.",
+                                    else "Auto research ON · Paper/live orders automatically place nahi honge.",
                                     color = Muted, fontSize = 11.sp
                                 )
                             }
@@ -248,56 +313,8 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                 Text("MARKET CHART · $deltaSymbol", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text(deltaTickerReport, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 Text(chartStatus, color = Muted, fontSize = 11.sp)
-                                CandlestickChart(chartCandles)
-                                OutlinedButton(
-                                    onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            val result = withContext(Dispatchers.IO) { QuantumApi.deltaCandles(deltaSymbol, "5m") }
-                                            chartCandles = result.first
-                                            chartStatus = result.second
-                                            deltaTickerReport = withContext(Dispatchers.IO) { QuantumApi.deltaTicker(deltaSymbol) }
-                                            busy = false
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = !busy
-                                ) { Text(if (busy) "Refreshing..." else "Refresh 5m Chart") }
+                                if (smcChartData != null) SmcChart(smcChartData) else CandlestickChart(chartCandles)
                                 Text("Historical public candles · chart is not a tick-by-tick live feed.", color = Muted, fontSize = 10.sp)
-                                OutlinedButton(
-                                    onClick = { tab = "RESEARCH" },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = !busy
-                                ) { Text("Open Market Research") }
-                            }
-                        }
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = Panel)
-                        ) {
-                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("AI MARKET ANALYSIS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text(if (engineEnabled) "Research mode ON" else "Research mode OFF", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    if (engineEnabled) "Ye sirf mode preference hai; automatic live scanning abhi active nahi hai."
-                                    else "AI report run karne ke liye Research screen open karein.",
-                                    color = Muted, fontSize = 12.sp
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    Button(
-                                        onClick = { engineEnabled = true },
-                                        enabled = !busy && !engineEnabled,
-                                        modifier = Modifier.weight(1f).height(42.dp),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) { Text("Start") }
-                                    OutlinedButton(
-                                        onClick = { engineEnabled = false },
-                                        enabled = !busy && engineEnabled,
-                                        modifier = Modifier.weight(1f).height(42.dp),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) { Text("Stop") }
-                                }
                             }
                         }
                         Card(
@@ -316,145 +333,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                 ) { Text("View Portfolio & P&L") }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(onClick = { tab = "SETUP" }, modifier = Modifier.weight(1f), enabled = !busy) {
-                                Text("Delta Exchange")
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    busy = true
-                                    scope.launch {
-                                        apiStatus = withContext(Dispatchers.IO) { QuantumApi.health() }
-                                        busy = false
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                enabled = !busy
-                            ) { Text("Check API Status") }
-                        }
-                        Text("NIFTY · BANK NIFTY · STOCKS · CRYPTO · GOLD · FOREX", color = Muted, fontSize = 11.sp)
-                    }
-                    "RESEARCH" -> {
-                        Text("AI Market Research", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("Angel One se verified market candles lekar analysis karein.", color = Muted, fontSize = 13.sp)
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = Panel)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("MARKET", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                OutlinedTextField(
-                                    value = deltaSymbol,
-                                    onValueChange = { deltaSymbol = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '-' }.take(40) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    label = { Text("Delta product symbol") },
-                                    placeholder = { Text("BTCUSD") }
-                                )
-                                Text("LIVE MARKET PRICE", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    Button(enabled = !busy && deltaSymbol.isNotBlank(), onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            deltaTickerReport = withContext(Dispatchers.IO) { QuantumApi.deltaTicker(deltaSymbol) }
-                                            busy = false
-                                        }
-                                    }, modifier = Modifier.weight(1f)) { Text("Refresh Price") }
-                                    OutlinedButton(enabled = !busy, onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            deltaStatus = withContext(Dispatchers.IO) { QuantumApi.deltaStatus() }
-                                            busy = false
-                                        }
-                                    }, modifier = Modifier.weight(1f)) { Text("Status") }
-                                }
-                                Text(deltaTickerReport, color = Ink, fontSize = 13.sp)
-                                OutlinedButton(enabled = !busy && deltaSymbol.isNotBlank(), onClick = {
-                                    busy = true
-                                    scope.launch {
-                                        val result = withContext(Dispatchers.IO) { QuantumApi.deltaCandles(deltaSymbol, "5m") }
-                                        chartCandles = result.first
-                                        chartStatus = result.second
-                                        busy = false
-                                    }
-                                }, modifier = Modifier.fillMaxWidth()) { Text("Load 5m Candlestick Chart") }
-                                Text(chartStatus, color = Muted, fontSize = 12.sp)
-                                CandlestickChart(chartCandles)
-                                Text("Delta Exchange public historical OHLC candles · Live orders disabled", color = Muted, fontSize = 11.sp)
-                            }
-                        }
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = Panel)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("CROSS-ASSET CORRELATION", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("Delta Exchange · Daily candles", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                                OutlinedTextField(
-                                    value = correlationSymbols,
-                                    onValueChange = { correlationSymbols = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == ',' || ch == '-' }.take(120) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    label = { Text("Symbols (comma separated)") },
-                                    placeholder = { Text("BTCUSD,ETHUSD,SOLUSD") }
-                                )
-                                Button(
-                                    enabled = !busy,
-                                    onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            deltaCorrelationReport = withContext(Dispatchers.IO) {
-                                                QuantumApi.deltaCorrelation(correlationSymbols)
-                                            }
-                                            busy = false
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text(if (busy) "Analyzing..." else "Analyze Correlation") }
-                                Text(deltaCorrelationReport, color = Ink, fontSize = 12.sp)
-                                Text("7/14/30/60/90 day Pearson matrix · timestamps aligned · research only. Data kam ya mismatch ho to result block hoga.", color = Muted, fontSize = 11.sp)
-                            }
-                        }
-Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = Panel)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("PORTFOLIO COVARIANCE & EXPOSURE", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("Delta historical daily closes", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Symbols upar wale correlation panel se liye jayenge. Weights signed equity fractions hain; short exposure ke liye negative value use karein.", color = Muted, fontSize = 11.sp)
-                                OutlinedTextField(
-                                    value = covarianceWeights,
-                                    onValueChange = { covarianceWeights = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' || ch == '-' }.take(100) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    label = { Text("Weights in same symbol order") },
-                                    placeholder = { Text("0.50,0.30,0.20") }
-                                )
-                                Button(
-                                    enabled = !busy,
-                                    onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            covarianceReport = withContext(Dispatchers.IO) {
-                                                QuantumApi.deltaCovariance(correlationSymbols, covarianceWeights)
-                                            }
-                                            busy = false
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text(if (busy) "Calculating..." else "Analyze Portfolio Risk") }
-                                Text(covarianceReport, color = Ink, fontSize = 12.sp)
-                                Text("Gross/net weights, covariance volatility and pair correlation. Daily volatility is not annualized; not a trade signal.", color = Muted, fontSize = 11.sp)
-                            }
-                        }
-                        Text(
-                            "Data unavailable hone, timeframe mismatch ya incomplete SMC structure par WAIT show hoga. Ye research hai, guaranteed signal nahi.",
-                            color = Muted, fontSize = 12.sp
-                        )
+                        Text("DELTA EXCHANGE · PUBLIC CRYPTO MARKET DATA · PAPER ONLY", color = Muted, fontSize = 11.sp)
                     }
                     else -> {
                         Text("My Paper Account", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -472,9 +351,8 @@ Card(
                                     listOf(500, 1000, 5000).forEach { amount ->
                                         OutlinedButton(
                                             onClick = {
-                                                virtualFunds += amount
-                                                fundsPrefs.edit().putLong("balance_paise", (virtualFunds * 100).toLong()).apply()
-                                                fundsMessage = "₹$amount virtual funds add ho gaye."
+                                                fundsMessage = QuantumApi.addPaperFunds(amount.toDouble())
+                                                virtualFunds = QuantumApi.paperCashBalance()
                                             },
                                             modifier = Modifier.weight(1f),
                                             enabled = !busy
@@ -493,9 +371,8 @@ Card(
                                     onClick = {
                                         val amount = customFunds.toDoubleOrNull()
                                         if (amount != null && amount.isFinite() && amount > 0.0 && amount <= 10000000.0) {
-                                            virtualFunds += amount
-                                            fundsPrefs.edit().putLong("balance_paise", (virtualFunds * 100).toLong()).apply()
-                                            fundsMessage = "₹" + "%.2f".format(amount) + " virtual funds add ho gaye."
+                                            fundsMessage = QuantumApi.addPaperFunds(amount)
+                                            virtualFunds = QuantumApi.paperCashBalance()
                                             customFunds = ""
                                         } else {
                                             fundsMessage = "Valid amount ₹1 se ₹1,00,00,000 ke beech enter karein."
@@ -505,10 +382,73 @@ Card(
                                     enabled = !busy
                                 ) { Text("Add Virtual Funds") }
                                 Text(fundsMessage, color = Muted, fontSize = 11.sp)
-                                Text("Note: Ye demo balance sirf is phone mein save hota hai. Ye real deposit nahi hai aur backend Paper Account balance ko change nahi karta.", color = Muted, fontSize = 11.sp)
+                                Text("Phone-local ledger · ₹10,000 initial cash · 0.05% simulated fee per side · broker/server se alag.", color = Muted, fontSize = 11.sp)
                             }
                         }
-                        InfoCard("PAPER ACCOUNT", "Virtual Portfolio", portfolio)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("LOCAL PAPER ORDER", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = paperSymbol,
+                                    onValueChange = { paperSymbol = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '-' }.take(40) },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text("Symbol") }
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    if (paperSide == "BUY") Button(onClick = { paperSide = "BUY" }, modifier = Modifier.weight(1f)) { Text("BUY") }
+                                    else OutlinedButton(onClick = { paperSide = "BUY" }, modifier = Modifier.weight(1f)) { Text("BUY") }
+                                    if (paperSide == "SELL") Button(onClick = { paperSide = "SELL" }, modifier = Modifier.weight(1f)) { Text("SELL") }
+                                    else OutlinedButton(onClick = { paperSide = "SELL" }, modifier = Modifier.weight(1f)) { Text("SELL") }
+                                }
+                                OutlinedTextField(
+                                    value = paperQuantity,
+                                    onValueChange = { paperQuantity = it.filter { ch -> ch.isDigit() || ch == '.' }.take(20) },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text("Quantity") }
+                                )
+                                OutlinedTextField(
+                                    value = paperPrice,
+                                    onValueChange = { paperPrice = it.filter { ch -> ch.isDigit() || ch == '.' }.take(20) },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text("Execution price (₹, converted manually)") }
+                                )
+                                Button(
+                                    enabled = !busy && paperSymbol.length >= 2 && paperQuantity.toDoubleOrNull()?.let { it > 0.0 } == true && paperPrice.toDoubleOrNull()?.let { it > 0.0 } == true,
+                                    onClick = {
+                                        busy = true
+                                        val qty = paperQuantity.toDoubleOrNull() ?: 0.0
+                                        val price = paperPrice.toDoubleOrNull() ?: 0.0
+                                        scope.launch {
+                                            orderReport = withContext(Dispatchers.IO) { QuantumApi.paperOrder(paperSymbol, paperSide, qty, price) }
+                                            portfolio = withContext(Dispatchers.IO) { QuantumApi.portfolio() }
+                                            positions = withContext(Dispatchers.IO) { QuantumApi.openPositions() } ?: emptyList()
+                                            positionsLoaded = true
+                                            positionsLoadFailed = false
+                                            virtualFunds = QuantumApi.paperCashBalance()
+                                            tradeHistoryReport = withContext(Dispatchers.IO) { QuantumApi.tradeHistory() }
+                                            busy = false
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (busy) "Processing..." else "Execute Paper $paperSide") }
+                                Text(orderReport, color = Ink, fontSize = 12.sp)
+                                OutlinedButton(
+                                    onClick = {
+                                        val requestedState = !killSwitchOn
+                                        orderReport = QuantumApi.setKillSwitch(requestedState)
+                                        killSwitchOn = QuantumApi.killSwitchEnabled() == "ON"
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (killSwitchOn) "Resume Paper Trading" else "Emergency Stop · Pause Paper Trading") }
+                                Text("Kill switch: ${if (killSwitchOn) "ON · Orders blocked" else "OFF"}", color = if (killSwitchOn) Color(0xFFD9485F) else Muted, fontSize = 11.sp)
+                                Text("Simulation only: INR notional, 0.05% assumed fee per side. Delta quote currency is NOT auto-converted; enter an INR-converted reference price. No leverage, contract multiplier, funding or slippage model. No live order.", color = Muted, fontSize = 10.sp)
+                            }
+                        }
+                        InfoCard("PAPER ACCOUNT", "Phone-local Portfolio", portfolio)
                         Button(
                             enabled = !busy,
                             onClick = {
@@ -517,6 +457,9 @@ Card(
                                     val refreshedPortfolio = withContext(Dispatchers.IO) { QuantumApi.portfolio() }
                                     val refreshedPositions = withContext(Dispatchers.IO) { QuantumApi.openPositions() }
                                     portfolio = refreshedPortfolio
+                                    virtualFunds = QuantumApi.paperCashBalance()
+                                    tradeHistoryReport = withContext(Dispatchers.IO) { QuantumApi.tradeHistory() }
+                                    killSwitchOn = QuantumApi.killSwitchEnabled() == "ON"
                                     positionsLoadFailed = refreshedPositions == null
                                     positionsLoaded = refreshedPositions != null
                                     positions = refreshedPositions ?: emptyList()
@@ -568,6 +511,7 @@ Card(
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(if (busy) "Calculating P&L..." else "View Total P&L") }
                         PnlSummaryCard(pnlReport)
+                        InfoCard("TRADE HISTORY", "Recent Paper Trades", tradeHistoryReport)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -674,7 +618,7 @@ private fun CandlestickChart(candles: List<MarketCandle>) {
                 }
             }
             if (candles.isEmpty()) {
-                Text("Abhi candles available nahi hain. Delta Exchange public data API run karke Research mein 5m Candlestick Chart load karein.", color = Muted, fontSize = 11.sp)
+                Text("Internet connection check karein aur Refresh dabayein. Market data phone se direct Delta Exchange se aata hai; Termux server required nahi.", color = Muted, fontSize = 11.sp)
             } else {
                 Text("Delta Exchange historical OHLC · ${candles.size} candles · Not real-time", color = Muted, fontSize = 10.sp)
             }

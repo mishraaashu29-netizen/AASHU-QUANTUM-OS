@@ -29,6 +29,44 @@ internal data class SmcChartData(
     val atr14: List<Double?>
 ) {
     companion object {
+        fun fromCandles(source: List<MarketCandle>): SmcChartData? {
+            if (source.size < 20) return null
+            if (source.any { !it.open.isFinite() || !it.high.isFinite() || !it.low.isFinite() || !it.close.isFinite() ||
+                    it.low <= 0.0 || it.high < max(it.open, max(it.close, it.low)) || it.low > minOf(it.open, it.close, it.high) }) return null
+            val candles = source.map { ChartCandle(it.open, it.high, it.low, it.close) }
+            val closes = candles.map { it.close }
+            var priorDirection = 0
+            val structure = candles.mapIndexed { index, candle ->
+                var bosBull = false; var bosBear = false; var chochBull = false; var chochBear = false
+                var fvgBull = false; var fvgBear = false
+                if (index >= 3) {
+                    val start = (index - 21).coerceAtLeast(0)
+                    val prior = candles.subList(start, index - 1)
+                    val up = candle.close > prior.maxOf { it.high }
+                    val down = candle.close < prior.minOf { it.low }
+                    if (up) {
+                        if (priorDirection == -1) chochBull = true else bosBull = true
+                        priorDirection = 1
+                    } else if (down) {
+                        if (priorDirection == 1) chochBear = true else bosBear = true
+                        priorDirection = -1
+                    }
+                    val first = candles[index - 2]
+                    fvgBull = candle.low > first.high
+                    fvgBear = candle.high < first.low
+                }
+                SmcPoint(bosBull, bosBear, chochBull, chochBear, fvgBull, fvgBear)
+            }
+            return SmcChartData(
+                candles = candles,
+                structure = structure,
+                ema20 = ema(closes, 20),
+                ema50 = ema(closes, 50),
+                rsi14 = rsi(closes, 14),
+                atr14 = atr(candles, 14)
+            )
+        }
+
         fun fromResearch(candlePayload: String, responsePayload: String): SmcChartData? {
             return try {
                 val input = JSONObject(candlePayload).getJSONArray("candles")
