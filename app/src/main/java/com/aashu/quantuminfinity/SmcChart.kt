@@ -136,15 +136,19 @@ internal fun SmcChart(data: SmcChartData) {
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
                 LegendDot(Bull, "BOS")
                 LegendDot(Choch, "CHOCH")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
                 LegendDot(Fvg, "FVG")
                 LegendDot(EmaFast, "EMA20")
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
                 LegendDot(EmaSlow, "EMA50")
                 LegendDot(Color(0xFFDC8B32), "Resistance")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
                 LegendDot(Color(0xFF16865D), "Support")
             }
         }
