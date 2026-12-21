@@ -536,3 +536,94 @@ def test_crypto_walk_forward_api_rejects_short_history_and_unknown_timeframe():
     status, body = call_app("POST", "/api/v1/backtest/crypto-walk-forward", base)
     assert status == "400 Bad Request"
     assert body["error"] == "INVALID_REQUEST"
+
+
+
+def test_live_paper_valuation_uses_verified_delta_marks_only(tmp_path, monkeypatch):
+    from aashu_quantum.api import server
+
+    class FakeDelta:
+        def ticker(self, symbol):
+            assert symbol == "BTCUSD"
+            return {
+                "provider": "DELTA_EXCHANGE_INDIA",
+                "last_price": 110.0,
+                "data_kind": "LIVE_PUBLIC_TICKER",
+                "live_verified": True,
+            }
+
+    monkeypatch.setattr(server, "PUBLIC_DELTA", FakeDelta())
+    app = create_app(tmp_path / "paper-live-valuation.sqlite3")
+    order = {
+        "request_id": "live-valuation-buy",
+        "symbol": "BTCUSD",
+        "side": "BUY",
+        "quantity": 1,
+        "reference_price": 100,
+        "stop_price": 99,
+    }
+    def request(method, path, payload=None):
+        body = b"" if payload is None else json.dumps(payload).encode()
+        captured = {}
+        def start_response(status, headers):
+            captured["status"] = status
+        response = b"".join(app({
+            "REQUEST_METHOD": method,
+            "PATH_INFO": path,
+            "CONTENT_TYPE": "application/json",
+            "CONTENT_LENGTH": str(len(body)),
+            "wsgi.input": io.BytesIO(body),
+        }, start_response))
+        return captured["status"], json.loads(response)
+
+    assert request("POST", "/api/v1/paper/orders", order)[1]["executed"] is True
+    status, valuation = request("GET", "/api/v1/paper/portfolio/live-valuation")
+    assert status == "200 OK"
+    assert valuation["status"] == "LIVE_MARKS_COMPLETE"
+    assert valuation["live_verified"] is True
+    assert valuation["unrealized_pnl"] > 0
+    assert valuation["provider_by_symbol"]["BTCUSD"]["live_verified"] is True
+    assert valuation["live_orders_enabled"] is False
+
+
+def test_live_paper_valuation_reports_missing_marks_without_fabricating_pnl(tmp_path, monkeypatch):
+    from aashu_quantum.api import server
+
+    class UnavailableDelta:
+        def ticker(self, symbol):
+            raise server.DeltaExchangeError("unavailable")
+
+    monkeypatch.setattr(server, "PUBLIC_DELTA", UnavailableDelta())
+    app = create_app(tmp_path / "paper-live-valuation-missing.sqlite3")
+    order = {
+        "request_id": "missing-live-mark-buy",
+        "symbol": "BTCUSD",
+        "side": "BUY",
+        "quantity": 1,
+        "reference_price": 100,
+        "stop_price": 99,
+    }
+    body = json.dumps(order).encode()
+    app({
+        "REQUEST_METHOD": "POST",
+        "PATH_INFO": "/api/v1/paper/orders",
+        "CONTENT_TYPE": "application/json",
+        "CONTENT_LENGTH": str(len(body)),
+        "wsgi.input": io.BytesIO(body),
+    }, lambda status, headers: None)
+    captured = {}
+    def start_response(status, headers):
+        captured["status"] = status
+    response = b"".join(app({
+        "REQUEST_METHOD": "GET",
+        "PATH_INFO": "/api/v1/paper/portfolio/live-valuation",
+        "CONTENT_LENGTH": "0",
+        "wsgi.input": io.BytesIO(),
+    }, start_response))
+    valuation = json.loads(response)
+    assert captured["status"] == "200 OK"
+    assert valuation["status"] == "PARTIAL_OR_UNAVAILABLE"
+    assert valuation["live_verified"] is False
+    assert valuation["unrealized_pnl"] is None
+    assert valuation["missing_symbols"] == ["BTCUSD"]
+    assert valuation["live_orders_enabled"] is False
