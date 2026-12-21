@@ -6,7 +6,8 @@ internal data class MarketCandle(
     val open: Double,
     val high: Double,
     val low: Double,
-    val close: Double
+    val close: Double,
+    val volume: Double = 0.0
 )
 
 /**
