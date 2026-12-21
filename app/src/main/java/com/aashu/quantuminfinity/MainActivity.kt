@@ -5,6 +5,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.Modifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -192,8 +196,18 @@ private fun QuantumApp(openResearch: Boolean = false) {
                 modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("TRADER AASHU", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("PROFESSIONAL MARKET INTELLIGENCE", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Image(
+                        painter = painterResource(id = R.drawable.trader_aashu_logo),
+                        contentDescription = "TRADER AASHU personal logo",
+                        modifier = Modifier.size(54.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("TRADER AASHU", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                        Text("AASHU QUANTUM OS", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("PROFESSIONAL MARKET INTELLIGENCE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("HOME" to "Home", "RESEARCH" to "Research", "PORTFOLIO" to "Account", "SETUP" to "Setup").forEach { (key, label) ->
                         if (tab == key) {
