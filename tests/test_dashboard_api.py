@@ -501,3 +501,38 @@ def test_delta_covariance_returns_insufficient_when_no_common_candles(monkeypatc
     assert status == "200 OK"
     assert body["status"] == "INSUFFICIENT_ALIGNED_HISTORY"
     assert body["aligned_candles"] == 0
+
+
+
+def test_crypto_walk_forward_api_uses_symbol_specific_profile_without_orders():
+    payload = {
+        "candles": candles(120),
+        "symbol": "BTCUSD",
+        "timeframe": "5m",
+        "train_size": 60,
+        "test_size": 20,
+        "fee_rate": 0.001,
+        "slippage_rate": 0.001,
+    }
+    status, body = call_app("POST", "/api/v1/backtest/crypto-walk-forward", payload)
+    assert status == "200 OK"
+    assert body["symbol"] == "BTCUSD"
+    assert body["timeframe"] == "5m"
+    assert body["fold_count"] == 3
+    assert body["total_fees"] >= 0
+    assert body["live_verified"] is False
+    assert body["live_orders_enabled"] is False
+    assert body["paper_orders_created"] is False
+
+
+def test_crypto_walk_forward_api_rejects_short_history_and_unknown_timeframe():
+    base = {"candles": candles(120), "symbol": "BTCUSD", "timeframe": "5m",
+            "train_size": 56, "test_size": 20}
+    status, body = call_app("POST", "/api/v1/backtest/crypto-walk-forward", base)
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
+    base["train_size"] = 60
+    base["timeframe"] = "7m"
+    status, body = call_app("POST", "/api/v1/backtest/crypto-walk-forward", base)
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
