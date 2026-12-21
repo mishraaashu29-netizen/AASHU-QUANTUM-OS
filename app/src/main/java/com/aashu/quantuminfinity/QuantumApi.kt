@@ -81,19 +81,21 @@ internal object QuantumApi {
     }
 
     fun portfolio(): String = get("/api/v1/paper/portfolio") { json ->
+        val startingCash = json.optDouble("starting_cash", Double.NaN)
         val cash = json.optDouble("cash", Double.NaN)
         val pnl = json.optDouble("realized_pnl_after_fees", Double.NaN)
         val fees = json.optDouble("fees_paid", Double.NaN)
         val positions = json.optJSONArray("positions")
-        val holdings = if (positions == null || positions.length() == 0) "कोई खुली position नहीं" else
+        val holdings = if (positions == null || positions.length() == 0) "No open positions" else
             (0 until positions.length()).joinToString("\n") { index ->
                 val item = positions.optJSONObject(index)
                 "${item?.optString("symbol")} · Qty ${item?.opt("quantity")} · Avg ₹${item?.opt("average_cost")}"
             }
-        if (!cash.isFinite() || !pnl.isFinite() || !fees.isFinite()) {
-            "Portfolio response अधूरा या invalid है।"
+        val liveOrdersEnabled = json.optBoolean("live_orders_enabled", true)
+        if (!startingCash.isFinite() || !cash.isFinite() || !pnl.isFinite() || !fees.isFinite() || liveOrdersEnabled || json.optString("mode") != RuntimePolicy.MODE) {
+            "Portfolio response invalid or unsafe. Account details withheld."
         } else {
-            "Cash: ₹%.2f\nबंद ट्रेड का P&L: ₹%.2f\nकुल Fees: ₹%.2f\nखुली Positions:\n%s".format(cash, pnl, fees, holdings)
+            "Starting Balance: ₹%.2f\nAvailable Cash: ₹%.2f\nClosed P&L after fees: ₹%.2f\nFees Paid: ₹%.2f\nOpen Positions:\n%s\n\nPAPER ONLY · Live orders disabled".format(startingCash, cash, pnl, fees, holdings)
         }
     }
 
