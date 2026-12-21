@@ -123,7 +123,8 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var chartStatus by remember { mutableStateOf("5-minute historical candles load karein.") }
     var researchReport by remember { mutableStateOf("5-minute historical candles se research report banayein.") }
     var localResearchReport by remember { mutableStateOf("Delta OHLC candles load karke on-device analysis run karein.") }
-    var multiTimeframeReport by remember { mutableStateOf("5m + 15m + 1h aur SMC confluence check karein.") }
+    var multiTimeframeReport by remember { mutableStateOf("Auto scanner start hone ka intezar hai.") }
+    var autoScanReport by remember { mutableStateOf("AUTO SCANNER · Market data load ho raha hai...") }
     var apiStatus by remember { mutableStateOf("Abhi check nahi hua") }
     var engineEnabled by remember { mutableStateOf(false) }
     val tradingPrefs = remember { context.getSharedPreferences("trader_aashu_modes", android.content.Context.MODE_PRIVATE) }
@@ -156,6 +157,46 @@ private fun QuantumApp(openResearch: Boolean = false) {
         deltaTickerReport = withContext(Dispatchers.IO) { QuantumApi.deltaTicker(deltaSymbol) }
     }
 
+    LaunchedEffect(tab, tradingMode, deltaSymbol) {
+        if (tab == "HOME" && tradingMode == "AUTO") {
+            while (true) {
+                try {
+                    val scan = withContext(Dispatchers.IO) {
+                        val five = QuantumApi.deltaCandles(deltaSymbol, "5m")
+                        val fifteen = QuantumApi.deltaCandles(deltaSymbol, "15m")
+                        val ticker = QuantumApi.deltaTicker(deltaSymbol)
+                        Triple(five, fifteen, ticker)
+                    }
+                    chartCandles = scan.first.first
+                    chartStatus = scan.first.second
+                    deltaTickerReport = scan.third
+                    val fiveCandles = scan.first.first
+                    val tenCandles = LocalMarketResearch.aggregateCandles(fiveCandles, 2)
+                    val fiftyCandles = LocalMarketResearch.aggregateCandles(fiveCandles, 10)
+                    val reports = listOf(
+                        "5m" to LocalMarketResearch.analyze(deltaSymbol, "5m", fiveCandles),
+                        "10m" to LocalMarketResearch.analyze(deltaSymbol, "10m", tenCandles),
+                        "15m" to LocalMarketResearch.analyze(deltaSymbol, "15m", scan.second.first),
+                        "50m" to LocalMarketResearch.analyze(deltaSymbol, "50m", fiftyCandles)
+                    )
+                    val decisions = reports.map { (tf, report) ->
+                        val decision = report.lineSequence().firstOrNull { it.startsWith("Decision:") } ?: "Decision: WAIT"
+                        tf + " · " + decision.removePrefix("Decision: ")
+                    }
+                    val valid = reports.all { it.second.startsWith("LOCAL QUANT RESEARCH") }
+                    autoScanReport = if (!valid) {
+                        "AUTO SCAN · WAIT\n" + decisions.joinToString("\n") + "\nData incomplete; koi setup confirm nahi."
+                    } else {
+                        "AUTO SCAN · MULTI-TIMEFRAME REPORT\n" + decisions.joinToString("\n") +
+                            "\n\nIndicators: EMA20/50, RSI14, MACD, ATR, VWAP, SMC structure aur recent support/resistance. Mixed signals par WAIT. Live order disabled."
+                    }
+                } catch (e: Exception) {
+                    autoScanReport = "AUTO SCAN · WAIT\nMarket data unavailable: " + (e.message ?: "connection error") + ". Purana signal use na karein."
+                }
+                delay(60_000)
+            }
+        }
+    }
     LaunchedEffect(tab) {
         if (tab == "PORTFOLIO") {
             busy = true
@@ -221,6 +262,17 @@ private fun QuantumApp(openResearch: Boolean = false) {
                     "HOME" -> {
                         Text("Welcome, Trader 👋", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Text("Aaj ka market research aur aapka paper account", color = Muted, fontSize = 13.sp)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel)
+                        ) {
+                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("AUTOMATIC MARKET SCANNER", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(autoScanReport, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("5m, 10m, 15m aur 50m analysis automatically refresh hota hai. 10m/50m candles verified 5m candles se locally aggregate hoti hain. App Home par khula aur Auto mode ON hona zaroori hai.", color = Muted, fontSize = 11.sp)
+                            }
+                        }
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp),
