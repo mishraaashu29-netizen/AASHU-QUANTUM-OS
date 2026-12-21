@@ -293,13 +293,13 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                     }
                                 }
                                 Text(
-                                    if (tradingMode == "MANUAL") "MANUAL · Local technical report dekhein; BUY/SELL ka decision aap khud confirm karein."
-                                    else "AUTO · Mode selection save hai, lekin automatic execution abhi LOCKED hai. Pehle paper engine, risk checks aur account connection validate honge.",
+                                    if (tradingMode == "MANUAL") "MANUAL · Scanner report dekhein; paper trade ka decision aap khud confirm karein."
+                                    else "AUTO · 5m, 10m, 15m aur 50m timeframe khud scan honge; signals aur indicators Home par milenge.",
                                     color = Ink, fontSize = 12.sp
                                 )
                                 Text(
                                     if (tradingMode == "MANUAL") "Live order automatically place nahi hoga."
-                                    else "Auto Trading default OFF · Daily loss limit · Per-trade risk cap · Stop-Loss · Emergency Stop required.",
+                                    else "Auto research ON · Paper/live orders automatically place nahi honge.",
                                     color = Muted, fontSize = 11.sp
                                 )
                             }
@@ -314,55 +314,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                 Text(deltaTickerReport, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 Text(chartStatus, color = Muted, fontSize = 11.sp)
                                 if (smcChartData != null) SmcChart(smcChartData) else CandlestickChart(chartCandles)
-                                OutlinedButton(
-                                    onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            val result = withContext(Dispatchers.IO) { QuantumApi.deltaCandles(deltaSymbol, "5m") }
-                                            chartCandles = result.first
-                                            chartStatus = result.second
-                                            deltaTickerReport = withContext(Dispatchers.IO) { QuantumApi.deltaTicker(deltaSymbol) }
-                                            busy = false
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = !busy
-                                ) { Text(if (busy) "Refreshing..." else "Refresh 5m Chart") }
                                 Text("Historical public candles · chart is not a tick-by-tick live feed.", color = Muted, fontSize = 10.sp)
-                                OutlinedButton(
-                                    onClick = { tab = "RESEARCH" },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = !busy
-                                ) { Text("Open Market Research") }
-                            }
-                        }
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = Panel)
-                        ) {
-                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("LOCAL TECHNICAL RESEARCH", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text(if (engineEnabled) "Research mode ON" else "Research mode OFF", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    if (engineEnabled) "Ye sirf mode preference hai; automatic live scanning abhi active nahi hai."
-                                    else "Local technical report run karne ke liye Research screen open karein.",
-                                    color = Muted, fontSize = 12.sp
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    Button(
-                                        onClick = { engineEnabled = true },
-                                        enabled = !busy && !engineEnabled,
-                                        modifier = Modifier.weight(1f).height(42.dp),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) { Text("Start") }
-                                    OutlinedButton(
-                                        onClick = { engineEnabled = false },
-                                        enabled = !busy && engineEnabled,
-                                        modifier = Modifier.weight(1f).height(42.dp),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) { Text("Stop") }
-                                }
                             }
                         }
                         Card(
@@ -380,22 +332,6 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                     enabled = !busy
                                 ) { Text("View Portfolio & P&L") }
                             }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(onClick = { tab = "SETUP" }, modifier = Modifier.weight(1f), enabled = !busy) {
-                                Text("Delta Exchange")
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    busy = true
-                                    scope.launch {
-                                        apiStatus = withContext(Dispatchers.IO) { QuantumApi.health() }
-                                        busy = false
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                enabled = !busy
-                            ) { Text("Check App Status") }
                         }
                         Text("DELTA EXCHANGE · PUBLIC CRYPTO MARKET DATA · PAPER ONLY", color = Muted, fontSize = 11.sp)
                     }
