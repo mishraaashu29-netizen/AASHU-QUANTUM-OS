@@ -80,106 +80,24 @@ internal object QuantumApi {
         }
     }
 
-    fun portfolio(): String = get("/api/v1/paper/portfolio") { json ->
-        val cash = json.optDouble("cash", Double.NaN)
-        val pnl = json.optDouble("realized_pnl_after_fees", Double.NaN)
-        val fees = json.optDouble("fees_paid", Double.NaN)
-        val positions = json.optJSONArray("positions")
-        val holdings = if (positions == null || positions.length() == 0) "कोई खुली position नहीं" else
-            (0 until positions.length()).joinToString("\n") { index ->
-                val item = positions.optJSONObject(index)
-                "${item?.optString("symbol")} · Qty ${item?.opt("quantity")} · Avg ₹${item?.opt("average_cost")}"
-            }
-        if (!cash.isFinite() || !pnl.isFinite() || !fees.isFinite()) {
-            "Portfolio response अधूरा या invalid है।"
-        } else {
-            "Cash: ₹%.2f\nबंद ट्रेड का P&L: ₹%.2f\nकुल Fees: ₹%.2f\nखुली Positions:\n%s".format(cash, pnl, fees, holdings)
-        }
-    }
+    fun portfolio(): String = LocalPaperLedger.portfolio()
 
-    fun openPositions(): List<PaperPosition>? {
-        val raw = get("/api/v1/paper/portfolio") { json -> json.optJSONArray("positions")?.toString() ?: "[]" }
-        return try {
-            if (!raw.trimStart().startsWith("[")) return null
-            val array = org.json.JSONArray(raw)
-            (0 until array.length()).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                val symbol = item.optString("symbol")
-                val quantity = item.optDouble("quantity", Double.NaN)
-                val average = item.optDouble("average_cost", Double.NaN)
-                if (symbol.isBlank() || !quantity.isFinite() || !average.isFinite()) null
-                else PaperPosition(symbol, quantity, average)
-            }
-        } catch (_: Exception) { null }
-    }
+    fun openPositions(): List<PaperPosition>? = try {
+        LocalPaperLedger.openPositions()
+    } catch (_: Exception) { null }
 
-    fun valuation(prices: Map<String, Double>): String {
-        return try {
-            if (prices.isEmpty() || prices.values.any { !it.isFinite() || it <= 0.0 }) {
-                return "हर खुली position का सही current price डालें।"
-            }
-            post("/api/v1/paper/valuation", JSONObject().put("prices", JSONObject().apply {
-                prices.forEach { (symbol, price) -> put(symbol, price) }
-            })) { json ->
-                val complete = json.optBoolean("complete", false)
-                val realized = json.optDouble("realized_pnl_after_fees", Double.NaN)
-                val cash = json.optDouble("cash", Double.NaN)
-                if (!complete) {
-                    val missing = json.optJSONArray("missing_symbols")
-                    val names = if (missing == null) "" else (0 until missing.length()).joinToString(", ") { missing.optString(it) }
-                    "इन positions का price बाकी है: $names\nबंद ट्रेड का P&L: ₹%.2f\nआपके दिए हुए prices · Live verified नहीं".format(realized)
-                } else {
-                    val unrealized = json.optDouble("unrealized_pnl", Double.NaN)
-                    val total = json.optDouble("total_pnl_after_fees", Double.NaN)
-                    val equity = json.optDouble("equity", Double.NaN)
-                    if (!unrealized.isFinite() || !total.isFinite() || !equity.isFinite() || !cash.isFinite()) {
-                        "P&L response अधूरा है; गलत total नहीं दिखाया गया।"
-                    } else {
-                        "कुल P&L: ₹%.2f\nखुले ट्रेड का P&L: ₹%.2f\nबंद ट्रेड का P&L: ₹%.2f\nCash: ₹%.2f\nकुल Portfolio Value: ₹%.2f\nPrices: आपके दिए हुए · Live verified नहीं".format(total, unrealized, realized, cash, equity)
-                    }
-                }
-            }
-        } catch (e: Exception) { "P&L निकालने में समस्या: " + (e.message ?: "invalid price") }
-    }
+    fun valuation(prices: Map<String, Double>): String = LocalPaperLedger.valuation(prices)
 
-    fun killSwitchEnabled(): String = get("/api/v1/paper/portfolio") { json ->
-        if (json.optBoolean("kill_switch", false)) "ON" else "OFF"
-    }
+    fun killSwitchEnabled(): String = LocalPaperLedger.killSwitchEnabled()
 
-    fun setKillSwitch(enabled: Boolean): String = post(
-        "/api/v1/paper/kill-switch", JSONObject().put("enabled", enabled)
-    ) { json ->
-        if (json.optBoolean("live_orders_enabled", true) || json.optString("mode") != RuntimePolicy.MODE) {
-            "UNSAFE API STATE"
-        } else if (json.optBoolean("kill_switch") == enabled) {
-            if (enabled) "KILL SWITCH ENABLED · PAPER ONLY" else "KILL SWITCH DISABLED · PAPER ONLY"
-        } else {
-            "Kill switch response सत्यापित नहीं हुआ।"
-        }
-    }
+    fun setKillSwitch(enabled: Boolean): String = LocalPaperLedger.setKillSwitch(enabled)
 
-    fun tradeHistory(): String {
-        var connection: HttpURLConnection? = null
-        return try {
-            connection = (URL("$BASE_URL/api/v1/paper/trades.csv").openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 4000
-                readTimeout = 6000
-                setRequestProperty("Accept", "text/csv")
-            }
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val body = stream.bufferedReader().use { it.readText() }
-            if (status !in 200..299) "Trade history API error: HTTP $status"
-            else if (body.lineSequence().drop(1).none { it.isNotBlank() }) "अभी कोई paper trade दर्ज नहीं है।"
-            else body.take(6000)
-        } catch (e: Exception) {
-            "Trade history उपलब्ध नहीं: ${e.message ?: "connection error"}"
-        } finally {
-            connection?.disconnect()
-        }
-    }
+    fun tradeHistory(): String = LocalPaperLedger.tradeHistory()
 
+    fun paperOrder(symbol: String, side: String, quantity: Double, price: Double): String =
+        LocalPaperLedger.order(symbol, side, quantity, price)
+
+    fun addPaperFunds(amount: Double): String = LocalPaperLedger.addFunds(amount)
 
     fun deltaCovariance(symbolsCsv: String, weightsCsv: String): String {
         val symbols = symbolsCsv.split(",").map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
