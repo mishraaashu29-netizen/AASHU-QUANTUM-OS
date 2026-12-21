@@ -129,6 +129,8 @@ internal object LocalPaperLedger {
         JSONObject().put("time_ms", time).put("symbol", symbol).put("side", side)
             .put("quantity", qty).put("price", price).put("fee_paise", fee).put("realized_pnl", realized)
 
+    @Synchronized fun cashBalance(): Double = rupees(read().getLong("cash_paise"))
+
     @Synchronized fun openPositions(): List<PaperPosition> {
         val positions = read().getJSONObject("positions")
         return positions.keys().asSequence().mapNotNull { symbol ->
