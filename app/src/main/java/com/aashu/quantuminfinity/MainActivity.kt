@@ -435,7 +435,36 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Run Local Research") }
                                 Text(localResearchReport, color = Ink, fontSize = 12.sp)
-                                Text("Phone par calculate hota hai; internet/Termux backend ki zaroorat nahi. Volume/VWAP aur SMC confirmation current OHLC feed mein available nahi, isliye trade entry/SL/target nahi banaye jaate.", color = Muted, fontSize = 11.sp)
+                                Text("On-device indicators: EMA20/50/200, RSI, MACD, ATR, Bollinger, VWAP (jab volume mile), BOS/CHOCH/FVG aur historical levels. Research is descriptive; no guaranteed trade.", color = Muted, fontSize = 11.sp)
+                                OutlinedButton(
+                                    enabled = !busy && chartCandles.size >= 60,
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            try {
+                                                val higher = withContext(Dispatchers.IO) {
+                                                    val mid = QuantumApi.deltaCandles(deltaSymbol, "15m")
+                                                    val high = QuantumApi.deltaCandles(deltaSymbol, "1h")
+                                                    mid to high
+                                                }
+                                                val reports = listOf(
+                                                    "5m" to LocalMarketResearch.analyze(deltaSymbol, "5m", chartCandles),
+                                                    "15m" to LocalMarketResearch.analyze(deltaSymbol, "15m", higher.first.first),
+                                                    "1h" to LocalMarketResearch.analyze(deltaSymbol, "1h", higher.second.first)
+                                                )
+                                                val decisions = reports.map { (tf, report) ->
+                                                    val decision = report.lineSequence().firstOrNull { it.startsWith("Decision:") } ?: "Decision: WAIT"
+                                                    "$tf · ${decision.removePrefix("Decision: ")}"
+                                                }
+                                                val valid = reports.all { it.second.startsWith("LOCAL QUANT RESEARCH") }
+                                                multiTimeframeReport = if (!valid) "WAIT · Multi-timeframe data incomplete.\n" + reports.map { it.first + ": " + it.second.lineSequence().first() }.joinToString("\n")
+                                                    else "MULTI-TIMEFRAME CONFLUENCE\n" + decisions.joinToString("\n") + "\n\nAgreement is context only; a mismatch means WAIT. No automatic order."
+                                            } finally { busy = false }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (busy) "Checking timeframes..." else "Run 5m / 15m / 1h Confluence") }
+                                Text(multiTimeframeReport, color = Ink, fontSize = 12.sp)
                             }
                         }
                         Card(
@@ -445,7 +474,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("CROSS-ASSET CORRELATION", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("Not enabled in standalone mode yet", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Phone-local Pearson correlation · 1D candles", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 OutlinedTextField(
                                     value = correlationSymbols,
                                     onValueChange = { correlationSymbols = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == ',' || ch == '-' }.take(120) },
@@ -455,12 +484,23 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                     placeholder = { Text("BTCUSD,ETHUSD,SOLUSD") }
                                 )
                                 Button(
-                                    enabled = false,
-                                    onClick = {},
+                                    enabled = !busy && correlationSymbols.split(",").map { it.trim() }.filter { it.isNotBlank() }.distinct().size in 2..5,
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            try {
+                                                val symbols = correlationSymbols.split(",").map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct().take(5)
+                                                val series = withContext(Dispatchers.IO) {
+                                                    symbols.associateWith { symbol -> QuantumApi.deltaCandles(symbol, "1d").first }
+                                                }
+                                                deltaCorrelationReport = CorrelationResearch.report(series)
+                                            } finally { busy = false }
+                                        }
+                                    },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text(if (busy) "Analyzing..." else "Analyze Correlation") }
                                 Text(deltaCorrelationReport, color = Ink, fontSize = 12.sp)
-                                Text("Standalone correlation engine pending · no fabricated result.", color = Muted, fontSize = 11.sp)
+                                Text("Historical correlation only; minimum 30 daily candles per market. Not a prediction.", color = Muted, fontSize = 11.sp)
                             }
                         }
 Card(
