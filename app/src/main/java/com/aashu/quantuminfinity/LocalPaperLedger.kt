@@ -86,6 +86,8 @@ internal object LocalPaperLedger {
         val fee = toPaise(notional * FEE_RATE)
         val cash = state.getLong("cash_paise")
         val feeTotal = state.getLong("fees_paise") + fee
+        var receiptQty = qty
+        var receiptFee = fee
         val trades = state.getJSONArray("trades")
         val time = System.currentTimeMillis()
         if (side == "BUY") {
@@ -107,6 +109,8 @@ internal object LocalPaperLedger {
             val executedQty = if (qty > oldQty) oldQty else qty
             val executedNotional = executedQty * price
             val executedFee = toPaise(executedNotional * FEE_RATE)
+            receiptQty = executedQty
+            receiptFee = executedFee
             val oldCostPaise = old.getLong("cost_paise")
             val averageCost = oldCostPaise.toDouble() / oldQty
             val allocatedCost = if (executedQty == oldQty) oldCostPaise
@@ -127,7 +131,7 @@ internal object LocalPaperLedger {
         val avg = positions.optJSONObject(symbol)?.let {
             " · New avg cost " + money(kotlin.math.round(it.getLong("cost_paise").toDouble() / it.getDouble("quantity")).toLong())
         }.orEmpty()
-        "PAPER $side FILLED · $symbol\nQty $qty @ ${String.format(Locale.US, "%.4f", price)}\nFee " + money(fee) +
+        "PAPER $side FILLED · $symbol\nQty $receiptQty @ ${String.format(Locale.US, "%.4f", price)}\nFee " + money(receiptFee) +
             "\nCash " + money(state.getLong("cash_paise")) + avg + "\nNo broker order was sent."
     } catch (e: Exception) { "PAPER ORDER BLOCKED · ${e.message ?: "invalid order"}" }
 
