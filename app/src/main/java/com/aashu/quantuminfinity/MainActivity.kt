@@ -135,6 +135,13 @@ private fun QuantumApp(openResearch: Boolean = false) {
     var chartData by remember { mutableStateOf<SmcChartData?>(null) }
     var busy by remember { mutableStateOf(false) }
 
+    LaunchedEffect(Unit) {
+        val result = withContext(Dispatchers.IO) { QuantumApi.deltaCandles(deltaSymbol, "5m") }
+        chartCandles = result.first
+        chartStatus = result.second
+        deltaTickerReport = withContext(Dispatchers.IO) { QuantumApi.deltaTicker(deltaSymbol) }
+    }
+
     LaunchedEffect(streamActive, tab) {
         while (streamActive && tab == "RESEARCH") {
             delay(2000)
@@ -238,10 +245,25 @@ private fun QuantumApp(openResearch: Boolean = false) {
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
                             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("MARKET CHART", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("Waiting for chart data", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                Text("Delta Exchange ka verified public feed connect hone par live price aur candles dikhenge.", color = Muted, fontSize = 12.sp)
-                                CandlestickChart(emptyList())
+                                Text("MARKET CHART · $deltaSymbol", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(deltaTickerReport, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(chartStatus, color = Muted, fontSize = 11.sp)
+                                CandlestickChart(chartCandles)
+                                OutlinedButton(
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            val result = withContext(Dispatchers.IO) { QuantumApi.deltaCandles(deltaSymbol, "5m") }
+                                            chartCandles = result.first
+                                            chartStatus = result.second
+                                            deltaTickerReport = withContext(Dispatchers.IO) { QuantumApi.deltaTicker(deltaSymbol) }
+                                            busy = false
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !busy
+                                ) { Text(if (busy) "Refreshing..." else "Refresh 5m Chart") }
+                                Text("Historical public candles · chart is not a tick-by-tick live feed.", color = Muted, fontSize = 10.sp)
                                 OutlinedButton(
                                     onClick = { tab = "RESEARCH" },
                                     modifier = Modifier.fillMaxWidth(),
