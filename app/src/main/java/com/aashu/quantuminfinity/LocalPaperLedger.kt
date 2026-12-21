@@ -156,10 +156,11 @@ internal object LocalPaperLedger {
     }
 
     @Synchronized fun valuation(prices: Map<String, Double>): String = try {
-        require(prices.isNotEmpty() && prices.values.all { it.isFinite() && it > 0.0 }) { "Har open position ka valid current price enter karein." }
+        require(prices.values.all { it.isFinite() && it > 0.0 }) { "Current prices valid aur zero se zyada hone chahiye." }
         val state = read()
         val positions = state.getJSONObject("positions")
         val symbols = positions.keys().asSequence().toSet()
+        require(symbols.isEmpty() || prices.isNotEmpty()) { "Har open position ka valid current price enter karein." }
         val missing = symbols - prices.keys
         require(missing.isEmpty()) { "Missing prices: ${missing.joinToString()}" }
         var unrealized = 0L
