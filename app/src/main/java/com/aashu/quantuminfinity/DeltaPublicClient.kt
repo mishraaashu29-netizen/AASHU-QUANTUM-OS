@@ -79,8 +79,12 @@ internal object DeltaPublicClient {
         val query = "resolution=${URLEncoder.encode(resolution, "UTF-8")}&symbol=${URLEncoder.encode(clean, "UTF-8")}&start=$start&end=$end"
         val rows = get("/v2/history/candles?$query").optJSONArray("result")
             ?: throw IllegalStateException("Historical candles missing")
-        val candles = (0 until rows.length()).mapNotNull { index ->
+        val orderedRows = (0 until rows.length()).mapNotNull { index ->
             val row = rows.optJSONObject(index) ?: return@mapNotNull null
+            val timestamp = row.optLong("time", -1L)
+            if (timestamp <= 0L) null else timestamp to row
+        }.sortedBy { it.first }
+        val candles = orderedRows.mapNotNull { (_, row) ->
             val open = row.optDouble("open", Double.NaN)
             val high = row.optDouble("high", Double.NaN)
             val low = row.optDouble("low", Double.NaN)
