@@ -240,47 +240,18 @@ private fun QuantumApp(openResearch: Boolean = false) {
                             shape = RoundedCornerShape(20.dp),
                             colors = CardDefaults.cardColors(containerColor = Panel)
                         ) {
-                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("MARKET CHART · $deltaSymbol", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text(deltaTickerReport, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                Text(chartStatus, color = Muted, fontSize = 11.sp)
-                                CandlestickChart(chartCandles)
+                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("PAPER ACCOUNT · PAPER ONLY", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("₹10,000 starting balance configured on backend", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text("Server portfolio se cash aur P&L load karein. Ye simulated account hai, real deposit nahi.", color = Muted, fontSize = 12.sp)
                                 OutlinedButton(
-                                    onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            val result = withContext(Dispatchers.IO) { QuantumApi.deltaCandles(deltaSymbol, "5m") }
-                                            chartCandles = result.first
-                                            chartStatus = result.second
-                                            deltaTickerReport = withContext(Dispatchers.IO) { QuantumApi.deltaTicker(deltaSymbol) }
-                                            busy = false
-                                        }
-                                    },
+                                    onClick = { tab = "PORTFOLIO" },
                                     modifier = Modifier.fillMaxWidth(),
                                     enabled = !busy
-                                ) { Text(if (busy) "Refreshing..." else "Refresh 5m Chart") }
-                                Text("Historical public candles · chart is not a tick-by-tick live feed.", color = Muted, fontSize = 10.sp)
-                                OutlinedButton(
-                                    onClick = { tab = "RESEARCH" },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = !busy
-                                ) { Text("Open Market Research") }
+                                ) { Text("View Paper Account & P&L") }
                             }
                         }
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = Panel)
-                        ) {
-                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("AI MARKET ANALYSIS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text(if (engineEnabled) "Research mode ON" else "Research mode OFF", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    if (engineEnabled) "Ye sirf mode preference hai; automatic live scanning abhi active nahi hai."
-                                    else "AI report run karne ke liye Research screen open karein.",
-                                    color = Muted, fontSize = 12.sp
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                     Button(
                                         onClick = { engineEnabled = true },
                                         enabled = !busy && !engineEnabled,
@@ -454,14 +425,15 @@ Card(
                     }
                     else -> {
                         Text("My Paper Account", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text("Yahan sirf virtual balance aur paper trades dikhte hain.", color = Muted, fontSize = 13.sp)
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                                         Text("My Paper Account", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("Backend se connected ₹10,000 paper account · server balance is the single source of truth.", color = Muted, fontSize = 13.sp)
                         InfoCard("PAPER ACCOUNT · PAPER ONLY", "Server Portfolio", portfolio)
-ers.IO) { QuantumApi.openPositions() }
+                        Button(
+                            enabled = !busy,
+                            onClick = {
+                                busy = true
+                                scope.launch {
+                                    val refreshedPortfolio = withContext(Dispatchers.IO) { QuantumApi.portfolio() }
+                                    val refreshedPositions = withContext(Dispatchers.IO) { QuantumApi.openPositions() }
                                     portfolio = refreshedPortfolio
                                     positionsLoadFailed = refreshedPositions == null
                                     positionsLoaded = refreshedPositions != null
