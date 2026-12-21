@@ -452,15 +452,7 @@ private fun QuantumApp(openResearch: Boolean = false) {
                                 )
                                 Button(
                                     enabled = false,
-                                    onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            deltaCorrelationReport = withContext(Dispatchers.IO) {
-                                                QuantumApi.deltaCorrelation(correlationSymbols)
-                                            }
-                                            busy = false
-                                        }
-                                    },
+                                    onClick = {},
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text(if (busy) "Analyzing..." else "Analyze Correlation") }
                                 Text(deltaCorrelationReport, color = Ink, fontSize = 12.sp)
@@ -486,15 +478,7 @@ Card(
                                 )
                                 Button(
                                     enabled = false,
-                                    onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            covarianceReport = withContext(Dispatchers.IO) {
-                                                QuantumApi.deltaCovariance(correlationSymbols, covarianceWeights)
-                                            }
-                                            busy = false
-                                        }
-                                    },
+                                    onClick = {},
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text(if (busy) "Calculating..." else "Analyze Portfolio Risk") }
                                 Text(covarianceReport, color = Ink, fontSize = 12.sp)
