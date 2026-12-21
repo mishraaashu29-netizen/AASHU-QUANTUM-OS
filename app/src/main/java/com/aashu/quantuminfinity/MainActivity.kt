@@ -619,8 +619,9 @@ Card(
                                 Text(orderReport, color = Ink, fontSize = 12.sp)
                                 OutlinedButton(
                                     onClick = {
-                                        killSwitchOn = !killSwitchOn
-                                        orderReport = QuantumApi.setKillSwitch(killSwitchOn)
+                                        val requestedState = !killSwitchOn
+                                        orderReport = QuantumApi.setKillSwitch(requestedState)
+                                        killSwitchOn = QuantumApi.killSwitchEnabled() == "ON"
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text(if (killSwitchOn) "Resume Paper Trading" else "Emergency Stop · Pause Paper Trading") }
