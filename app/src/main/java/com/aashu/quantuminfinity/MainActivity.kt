@@ -8,6 +8,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -184,17 +188,17 @@ private fun QuantumApp(openResearch: Boolean = false) {
     MaterialTheme(colorScheme = ProfessionalColors) {
         Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
             Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text("TRADER AASHU", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text("PROFESSIONAL MARKET INTELLIGENCE", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("HOME" to "Home", "RESEARCH" to "Research", "PORTFOLIO" to "Account", "SETUP" to "Setup").forEach { (key, label) ->
                         if (tab == key) {
-                            Button(onClick = { tab = key }, modifier = Modifier.weight(1f), enabled = !busy) { Text(label) }
+                            Button(onClick = { tab = key }, modifier = Modifier.weight(1f), enabled = !busy, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 9.dp)) { Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false) }
                         } else {
-                            OutlinedButton(onClick = { tab = key }, modifier = Modifier.weight(1f), enabled = !busy) { Text(label) }
+                            OutlinedButton(onClick = { tab = key }, modifier = Modifier.weight(1f), enabled = !busy, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 9.dp)) { Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false) }
                         }
                     }
                 }
