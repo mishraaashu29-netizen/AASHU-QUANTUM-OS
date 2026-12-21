@@ -111,7 +111,22 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                     }
             valuation = ledger.valuation(marks)
             valuation["provider_by_symbol"] = sources
-            valuation["status"] = "LIVE_MARKS_COMPLETE" if valuation["complete"] else "PARTIAL_OR_UNAVAILABLE"
+            all_marks_verified = (
+                valuation["complete"]
+                and len(sources) == len(portfolio["positions"])
+                and all(item.get("live_verified") is True for item in sources.values())
+            )
+            valuation["live_verified"] = all_marks_verified
+            valuation["data_kind"] = (
+                "DELTA_LIVE_PUBLIC_TICKER_MARKS" if all_marks_verified
+                else "NO_OPEN_POSITIONS" if not portfolio["positions"]
+                else "PARTIAL_OR_UNAVAILABLE_MARKS"
+            )
+            valuation["status"] = (
+                "LIVE_MARKS_COMPLETE" if all_marks_verified
+                else "NO_OPEN_POSITIONS" if not portfolio["positions"]
+                else "PARTIAL_OR_UNAVAILABLE"
+            )
             return _response(start_response, "200 OK", valuation)
         if method == "GET" and path == "/api/v1/paper/trades.csv":
             body = ledger.export_trades_csv().encode("utf-8")
