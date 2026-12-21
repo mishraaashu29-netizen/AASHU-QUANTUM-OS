@@ -99,6 +99,8 @@ internal object QuantumApi {
 
     fun addPaperFunds(amount: Double): String = LocalPaperLedger.addFunds(amount)
 
+    fun paperCashBalance(): Double = LocalPaperLedger.cashBalance()
+
     fun deltaCovariance(symbolsCsv: String, weightsCsv: String): String {
         val symbols = symbolsCsv.split(",").map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
         val weights = weightsCsv.split(",").mapNotNull { it.trim().toDoubleOrNull() }
