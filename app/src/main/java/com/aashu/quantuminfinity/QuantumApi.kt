@@ -181,6 +181,81 @@ internal object QuantumApi {
     }
 
 
+    fun deltaCovariance(symbolsCsv: String, weightsCsv: String): String {
+        val symbols = symbolsCsv.split(",").map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
+        val weights = weightsCsv.split(",").mapNotNull { it.trim().toDoubleOrNull() }
+        if (symbols.size !in 2..10 || weights.size != symbols.size) {
+            return "2-10 unique symbols aur har symbol ke liye ek numeric weight enter karein."
+        }
+        if (weights.any { !it.isFinite() }) return "Weights finite numeric values hone chahiye."
+        val weightObject = JSONObject()
+        symbols.forEachIndexed { index, symbol -> weightObject.put(symbol, weights[index]) }
+        val payload = JSONObject()
+            .put("symbols", org.json.JSONArray(symbols))
+            .put("weights", weightObject)
+            .put("limit", 100)
+        return post("/api/v1/risk/delta-covariance", payload) { json ->
+            if (json.optBoolean("live_orders_enabled", true)) return@post "UNSAFE API STATE · Covariance response rejected."
+            if (json.optString("status") == "INSUFFICIENT_ALIGNED_HISTORY") {
+                return@post "INSUFFICIENT ALIGNED HISTORY\nCommon daily candles: ${json.optInt("aligned_candles")}\nRisk estimate blocked."
+            }
+            if (json.optString("status") != "OK") return@post "Covariance response incomplete."
+            val vol = json.optDouble("portfolio_volatility_per_period", Double.NaN)
+            val variance = json.optDouble("portfolio_variance_per_period", Double.NaN)
+            val gross = json.optDouble("gross_weight_fraction", Double.NaN)
+            val net = json.optDouble("net_weight_fraction", Double.NaN)
+            if (!vol.isFinite() || !variance.isFinite() || !gross.isFinite() || !net.isFinite()) {
+                return@post "Invalid covariance metrics · result rejected."
+            }
+            val matrix = json.optJSONObject("correlation")
+            val pairs = mutableListOf<String>()
+            for (i in symbols.indices) for (j in i + 1 until symbols.size) {
+                val corr = matrix?.optJSONObject(symbols[i])?.optDouble(symbols[j], Double.NaN) ?: Double.NaN
+                pairs += "${symbols[i]}/${symbols[j]} ${if (corr.isFinite()) "%.2f".format(corr) else "N/A"}"
+            }
+            "DELTA PORTFOLIO RISK · ${json.optInt("aligned_candles")} aligned daily closes\n" +
+                "Volatility per day: ${"%.4f".format(vol * 100)}% (not annualized)\n" +
+                "Gross exposure weight: ${"%.2f".format(gross * 100)}% · Net: ${"%.2f".format(net * 100)}%\n" +
+                "Pair correlation: " + pairs.joinToString(" | ") +
+                "\n\nHistorical estimate only · fees, slippage and gaps excluded · no trade instruction."
+        }
+    }
+
+    fun deltaCorrelation(symbolsCsv: String): String {
+        val symbols = symbolsCsv.split(",").map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
+        if (symbols.size !in 2..10) return "2 se 10 unique Delta symbols enter karein."
+        val payload = JSONObject()
+            .put("symbols", org.json.JSONArray(symbols))
+            .put("resolution", "1d")
+            .put("limit", 100)
+            .put("windows", org.json.JSONArray(listOf(7, 14, 30, 60, 90)))
+        return post("/api/v1/risk/delta-correlation", payload) { json ->
+            if (json.optBoolean("live_orders_enabled", true)) return@post "UNSAFE API STATE · Correlation response rejected."
+            if (json.optString("status") == "INSUFFICIENT_ALIGNED_HISTORY") {
+                return@post "INSUFFICIENT ALIGNED HISTORY\nCommon daily candles: ${json.optInt("aligned_candles")}\nNo correlation calculate ki gayi."
+            }
+            val windows = json.optJSONObject("windows") ?: return@post "Correlation response incomplete."
+            val lines = mutableListOf<String>()
+            for (days in listOf(7, 14, 30, 60, 90)) {
+                val item = windows.optJSONObject(days.toString()) ?: continue
+                if (item.optString("status") != "OK") {
+                    lines += "${days}D: INSUFFICIENT HISTORY (${item.optInt("available_returns")}/${item.optInt("required_returns")} returns)"
+                    continue
+                }
+                val matrix = item.optJSONObject("pearson") ?: continue
+                val pairs = mutableListOf<String>()
+                for (i in symbols.indices) for (j in i + 1 until symbols.size) {
+                    val value = matrix.optJSONObject(symbols[i])?.optDouble(symbols[j], Double.NaN) ?: Double.NaN
+                    pairs += if (value.isFinite()) "${symbols[i]} / ${symbols[j]} ${"%.2f".format(value)}" else "${symbols[i]} / ${symbols[j]} N/A"
+                }
+                lines += "${days}D · ${item.optString("regime", "UNKNOWN")}\n" + pairs.joinToString("  |  ")
+            }
+            "DELTA DAILY CORRELATION · ${json.optInt("aligned_candles")} aligned candles\n" +
+                lines.joinToString("\n\n") +
+                "\n\nHistorical relationship only · live orders disabled."
+        }
+    }
+
     fun positionSize(
         equity: String,
         entryPrice: String,
@@ -497,6 +572,78 @@ internal object QuantumApi {
     ) { json ->
         if (!json.optBoolean("connected", true)) "DISCONNECTED · Angel One session cleared"
         else "Disconnect response सत्यापित नहीं हुआ।"
+    }
+
+
+    fun deltaStatus(): String = get("/api/v1/providers/delta/status") { json ->
+        if (json.optBoolean("auth_required", true) || json.optBoolean("live_orders_enabled", true))
+            "Delta public data status असुरक्षित है।"
+        else "READY · Delta Exchange India · Public read-only data"
+    }
+
+    // Public Delta endpoints are called directly over HTTPS so the Android chart
+    // does not depend on a Python server running on the same phone.
+    fun deltaTicker(symbol: String = "BTCUSD"): String {
+        val clean = symbol.trim().uppercase(Locale.US)
+        if (!clean.matches(Regex("[A-Z0-9-]{2,40}"))) return "Invalid Delta symbol."
+        return deltaGet("/v2/tickers/$clean") { json ->
+            val item = json.optJSONObject("result") ?: return@deltaGet "Ticker data missing."
+            val price = item.optDouble("close", Double.NaN).takeIf { it > 0 }
+                ?: item.optDouble("last_price", Double.NaN).takeIf { it > 0 }
+                ?: item.optDouble("mark_price", Double.NaN)
+            if (!price.isFinite() || price <= 0) "Ticker price invalid hai."
+            else "$clean · LIVE ${"%.2f".format(Locale.US, price)}\nDelta public ticker · Read-only · Orders disabled"
+        }
+    }
+
+    fun deltaCandles(symbol: String = "BTCUSD", resolution: String = "5m"): Pair<List<MarketCandle>, String> {
+        val clean = symbol.trim().uppercase(Locale.US)
+        val allowed = setOf("1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "1d", "1w", "2w")
+        if (!clean.matches(Regex("[A-Z0-9-]{2,40}")) || resolution !in allowed)
+            return emptyList<MarketCandle>() to "Invalid Delta symbol ya timeframe."
+        val end = System.currentTimeMillis() / 1000L
+        val start = end - 24L * 60L * 60L
+        return try {
+            val candles = deltaGet("/v2/history/candles?resolution=$resolution&symbol=$clean&start=$start&end=$end") { json ->
+                val rows = json.optJSONArray("result") ?: return@deltaGet emptyList<MarketCandle>()
+                (0 until rows.length()).mapNotNull { i ->
+                    val item = rows.optJSONObject(i) ?: return@mapNotNull null
+                    val o = item.optDouble("open", Double.NaN)
+                    val h = item.optDouble("high", Double.NaN)
+                    val l = item.optDouble("low", Double.NaN)
+                    val close = item.optDouble("close", Double.NaN)
+                    if (listOf(o, h, l, close).all { it.isFinite() && it > 0 } &&
+                        h >= maxOf(o, close, l) && l <= minOf(o, close, h))
+                        MarketCandle(o, h, l, close) else null
+                }.takeLast(120)
+            }
+            candles to if (candles.isEmpty()) "Delta Exchange se valid candles nahi mili." else
+                "DELTA PUBLIC DATA · $clean · $resolution · ${candles.size} historical candles · HTTPS verified response"
+        } catch (e: Exception) {
+            emptyList<MarketCandle>() to "Delta candles unavailable: ${e.message ?: "connection error"}"
+        }
+    }
+
+    private inline fun <T> deltaGet(path: String, render: (JSONObject) -> T): T {
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL("https://api.india.delta.exchange$path").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 12000
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "TRADER-AASHU-ANDROID/1.0")
+            }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = stream.bufferedReader().use { it.readText() }
+            if (status !in 200..299) throw IllegalStateException("HTTP $status")
+            val json = JSONObject(body)
+            if (json.optBoolean("success", true).not()) throw IllegalStateException("Delta API unsuccessful response")
+            return render(json)
+        } finally {
+            connection?.disconnect()
+        }
     }
 
     private fun post(path: String, payload: JSONObject, render: (JSONObject) -> String): String {

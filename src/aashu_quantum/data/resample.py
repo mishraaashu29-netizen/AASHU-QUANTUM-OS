@@ -8,7 +8,7 @@ from typing import Any, Mapping
 from aashu_quantum.data.quality import validate_candles
 
 
-SUPPORTED_INTERVALS = (60, 300, 900, 3600, 14400, 86400)
+SUPPORTED_INTERVALS = (60, 120, 180, 240, 300, 900, 1800, 3600, 7200, 10800, 14400, 86400)
 
 
 def aggregate_candles(

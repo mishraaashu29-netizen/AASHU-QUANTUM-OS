@@ -50,9 +50,11 @@
         <div class="paper-stats">
           <div><span>Virtual cash</span><strong id="paper-cash">₹100,000.00</strong></div>
           <div><span>Realized P&amp;L after fees</span><strong id="paper-pnl">₹0.00</strong></div>
+          <div><span>Unrealized P&amp;L · live marks</span><strong id="paper-unrealized">—</strong></div>
+          <div><span>Total P&amp;L after fees</span><strong id="paper-total-pnl">—</strong></div>
           <div><span>Fees paid</span><strong id="paper-fees">₹0.00</strong></div>
         </div>
-        <p class="muted">यह केवल local simulated account है। Fill आपके दिए reference price पर होता है—यह live price या exchange execution नहीं है।</p>
+        <p class="muted">यह virtual paper account है। Open-position P&amp;L तभी दिखेगा जब Delta से verified live mark उपलब्ध हो; order fill अभी simulated है।</p>
         <form id="paper-order-form" class="paper-form">
           <label>Symbol<input id="paper-symbol" value="DEMO" maxlength="40" required></label>
           <label>Side<select id="paper-side"><option>BUY</option><option>SELL</option></select></label>

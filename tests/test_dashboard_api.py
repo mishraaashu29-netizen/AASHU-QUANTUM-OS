@@ -357,3 +357,273 @@ def test_walk_forward_backtest_api_rejects_unknown_strategy_and_bad_windows():
     })
     assert status == "400 Bad Request"
     assert body["error"] == "INVALID_REQUEST"
+
+
+def test_delta_correlation_aligns_real_provider_timestamps(monkeypatch):
+    from aashu_quantum.api import server
+
+    class FakeDelta:
+        def candles(self, symbol, resolution, start, end, limit):
+            assert resolution == "1d"
+            rows = []
+            offset = 0 if symbol == "BTCUSD" else 0
+            for index in range(91):
+                rows.append({"timestamp": 1_700_000_000 + index * 86400,
+                             "close": 100.0 + index * (1 if symbol == "BTCUSD" else 2)})
+            return {"candles": rows, "live_verified": True}
+
+    monkeypatch.setattr(server, "PUBLIC_DELTA", FakeDelta())
+    status, body = call_app("POST", "/api/v1/risk/delta-correlation",
+                            {"symbols": ["BTCUSD", "ETHUSD"], "windows": [7, 14, 30, 60, 90]})
+    assert status == "200 OK"
+    assert body["provider"] == "DELTA_EXCHANGE_INDIA"
+    assert body["aligned_candles"] == 91
+    assert body["windows"]["90"]["status"] == "OK"
+    assert body["data_kind"] == "DELTA_PUBLIC_ALIGNED_DAILY_CLOSES"
+    assert body["live_orders_enabled"] is False
+
+
+def test_delta_correlation_fails_closed_when_timestamps_do_not_overlap(monkeypatch):
+    from aashu_quantum.api import server
+
+    class DisjointDelta:
+        def candles(self, symbol, resolution, start, end, limit):
+            base = 1_700_000_000 if symbol == "BTCUSD" else 1_800_000_000
+            return {"candles": [{"timestamp": base + i * 86400, "close": 100.0 + i}
+                                for i in range(10)]}
+
+    monkeypatch.setattr(server, "PUBLIC_DELTA", DisjointDelta())
+    status, body = call_app("POST", "/api/v1/risk/delta-correlation",
+                            {"symbols": ["BTCUSD", "ETHUSD"], "windows": [7]})
+    assert status == "200 OK"
+    assert body["status"] == "INSUFFICIENT_ALIGNED_HISTORY"
+    assert body["aligned_candles"] == 0
+    assert body["live_orders_enabled"] is False
+
+
+def test_delta_correlation_rejects_too_many_symbols():
+    status, body = call_app("POST", "/api/v1/risk/delta-correlation",
+                            {"symbols": ["BTCUSD"] * 11})
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
+
+
+def test_delta_correlation_skips_malformed_provider_rows_and_marks_history_not_live(monkeypatch):
+    from aashu_quantum.api import server
+
+    class MalformedDelta:
+        def candles(self, symbol, resolution, start, end, limit):
+            return {"candles": [
+                {"timestamp": 1_700_000_000, "close": 100.0},
+                {"timestamp": "bad-time", "close": 101.0},
+                {"timestamp": 1_700_086_400, "close": float("nan")},
+                None,
+            ]}
+
+    monkeypatch.setattr(server, "PUBLIC_DELTA", MalformedDelta())
+    status, body = call_app("POST", "/api/v1/risk/delta-correlation",
+                            {"symbols": ["BTCUSD", "ETHUSD"], "windows": [7]})
+    assert status == "200 OK"
+    assert body["status"] == "INSUFFICIENT_ALIGNED_HISTORY"
+    assert body["aligned_candles"] == 1
+    assert body["live_verified"] is False
+    assert body["live_orders_enabled"] is False
+
+
+def test_portfolio_covariance_api_returns_research_only_metrics():
+    status, body = call_app("POST", "/api/v1/risk/covariance", {
+        "prices": {"AAA": [100, 110, 99, 108.9], "BBB": [100, 90, 99, 89.1]},
+        "weights": {"AAA": 0.5, "BBB": 0.5},
+    })
+    assert status == "200 OK"
+    assert body["status"] == "OK"
+    assert body["gross_weight_fraction"] == 1.0
+    assert body["correlation"]["AAA"]["BBB"] == -1.0
+    assert body["live_verified"] is False
+    assert body["live_orders_enabled"] is False
+
+
+def test_portfolio_covariance_api_rejects_incomplete_weights():
+    status, body = call_app("POST", "/api/v1/risk/covariance", {
+        "prices": {"AAA": [100, 101, 102], "BBB": [100, 99, 98]},
+        "weights": {"AAA": 0.5},
+    })
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
+
+
+def test_delta_covariance_aligns_provider_closes_and_calculates_weighted_risk(monkeypatch):
+    from aashu_quantum.api import server
+
+    class FakeDelta:
+        def candles(self, symbol, resolution, start, end, limit):
+            values = [100.0, 110.0, 99.0, 108.9] if symbol == "AAA" else [100.0, 90.0, 99.0, 89.1]
+            return {"candles": [
+                {"timestamp": 1_700_000_000 + i * 86400, "close": value}
+                for i, value in enumerate(values)
+            ]}
+
+    monkeypatch.setattr(server, "PUBLIC_DELTA", FakeDelta())
+    status, body = call_app("POST", "/api/v1/risk/delta-covariance", {
+        "symbols": ["AAA", "BBB"], "weights": {"AAA": 0.5, "BBB": 0.5}
+    })
+    assert status == "200 OK"
+    assert body["status"] == "OK"
+    assert body["aligned_candles"] == 4
+    assert body["correlation"]["AAA"]["BBB"] == -1.0
+    assert body["live_verified"] is False
+    assert body["live_orders_enabled"] is False
+
+
+def test_delta_covariance_rejects_weight_symbol_mismatch():
+    status, body = call_app("POST", "/api/v1/risk/delta-covariance", {
+        "symbols": ["AAA", "BBB"], "weights": {"AAA": 1.0}
+    })
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
+
+
+def test_delta_covariance_returns_insufficient_when_no_common_candles(monkeypatch):
+    from aashu_quantum.api import server
+
+    class NoOverlapDelta:
+        def candles(self, symbol, resolution, start, end, limit):
+            offset = 0 if symbol == "AAA" else 1000
+            return {"candles": [
+                {"timestamp": 1_700_000_000 + offset + i * 86400, "close": 100.0 + i}
+                for i in range(4)
+            ]}
+
+    monkeypatch.setattr(server, "PUBLIC_DELTA", NoOverlapDelta())
+    status, body = call_app("POST", "/api/v1/risk/delta-covariance", {
+        "symbols": ["AAA", "BBB"], "weights": {"AAA": 0.5, "BBB": 0.5}
+    })
+    assert status == "200 OK"
+    assert body["status"] == "INSUFFICIENT_ALIGNED_HISTORY"
+    assert body["aligned_candles"] == 0
+
+
+
+def test_crypto_walk_forward_api_uses_symbol_specific_profile_without_orders():
+    payload = {
+        "candles": candles(120),
+        "symbol": "BTCUSD",
+        "timeframe": "5m",
+        "train_size": 60,
+        "test_size": 20,
+        "fee_rate": 0.001,
+        "slippage_rate": 0.001,
+    }
+    status, body = call_app("POST", "/api/v1/backtest/crypto-walk-forward", payload)
+    assert status == "200 OK"
+    assert body["symbol"] == "BTCUSD"
+    assert body["timeframe"] == "5m"
+    assert body["fold_count"] == 3
+    assert body["total_fees"] >= 0
+    assert body["live_verified"] is False
+    assert body["live_orders_enabled"] is False
+    assert body["paper_orders_created"] is False
+
+
+def test_crypto_walk_forward_api_rejects_short_history_and_unknown_timeframe():
+    base = {"candles": candles(120), "symbol": "BTCUSD", "timeframe": "5m",
+            "train_size": 56, "test_size": 20}
+    status, body = call_app("POST", "/api/v1/backtest/crypto-walk-forward", base)
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
+    base["train_size"] = 60
+    base["timeframe"] = "7m"
+    status, body = call_app("POST", "/api/v1/backtest/crypto-walk-forward", base)
+    assert status == "400 Bad Request"
+    assert body["error"] == "INVALID_REQUEST"
+
+
+
+def test_live_paper_valuation_uses_verified_delta_marks_only(tmp_path, monkeypatch):
+    from aashu_quantum.api import server
+
+    class FakeDelta:
+        def ticker(self, symbol):
+            assert symbol == "BTCUSD"
+            return {
+                "provider": "DELTA_EXCHANGE_INDIA",
+                "last_price": 110.0,
+                "data_kind": "LIVE_PUBLIC_TICKER",
+                "live_verified": True,
+            }
+
+    monkeypatch.setattr(server, "PUBLIC_DELTA", FakeDelta())
+    app = create_app(tmp_path / "paper-live-valuation.sqlite3")
+    order = {
+        "request_id": "live-valuation-buy",
+        "symbol": "BTCUSD",
+        "side": "BUY",
+        "quantity": 1,
+        "reference_price": 100,
+        "stop_price": 99,
+    }
+    def request(method, path, payload=None):
+        body = b"" if payload is None else json.dumps(payload).encode()
+        captured = {}
+        def start_response(status, headers):
+            captured["status"] = status
+        response = b"".join(app({
+            "REQUEST_METHOD": method,
+            "PATH_INFO": path,
+            "CONTENT_TYPE": "application/json",
+            "CONTENT_LENGTH": str(len(body)),
+            "wsgi.input": io.BytesIO(body),
+        }, start_response))
+        return captured["status"], json.loads(response)
+
+    assert request("POST", "/api/v1/paper/orders", order)[1]["executed"] is True
+    status, valuation = request("GET", "/api/v1/paper/portfolio/live-valuation")
+    assert status == "200 OK"
+    assert valuation["status"] == "LIVE_MARKS_COMPLETE"
+    assert valuation["live_verified"] is True
+    assert valuation["unrealized_pnl"] > 0
+    assert valuation["provider_by_symbol"]["BTCUSD"]["live_verified"] is True
+    assert valuation["live_orders_enabled"] is False
+
+
+def test_live_paper_valuation_reports_missing_marks_without_fabricating_pnl(tmp_path, monkeypatch):
+    from aashu_quantum.api import server
+
+    class UnavailableDelta:
+        def ticker(self, symbol):
+            raise server.DeltaExchangeError("unavailable")
+
+    monkeypatch.setattr(server, "PUBLIC_DELTA", UnavailableDelta())
+    app = create_app(tmp_path / "paper-live-valuation-missing.sqlite3")
+    order = {
+        "request_id": "missing-live-mark-buy",
+        "symbol": "BTCUSD",
+        "side": "BUY",
+        "quantity": 1,
+        "reference_price": 100,
+        "stop_price": 99,
+    }
+    body = json.dumps(order).encode()
+    app({
+        "REQUEST_METHOD": "POST",
+        "PATH_INFO": "/api/v1/paper/orders",
+        "CONTENT_TYPE": "application/json",
+        "CONTENT_LENGTH": str(len(body)),
+        "wsgi.input": io.BytesIO(body),
+    }, lambda status, headers: None)
+    captured = {}
+    def start_response(status, headers):
+        captured["status"] = status
+    response = b"".join(app({
+        "REQUEST_METHOD": "GET",
+        "PATH_INFO": "/api/v1/paper/portfolio/live-valuation",
+        "CONTENT_LENGTH": "0",
+        "wsgi.input": io.BytesIO(),
+    }, start_response))
+    valuation = json.loads(response)
+    assert captured["status"] == "200 OK"
+    assert valuation["status"] == "PARTIAL_OR_UNAVAILABLE"
+    assert valuation["live_verified"] is False
+    assert valuation["unrealized_pnl"] is None
+    assert valuation["missing_symbols"] == ["BTCUSD"]
+    assert valuation["live_orders_enabled"] is False

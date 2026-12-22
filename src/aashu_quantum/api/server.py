@@ -15,12 +15,17 @@ from aashu_quantum.orchestration.pipeline import run_research_pipeline
 from aashu_quantum.paper.ledger import PaperLedger
 from aashu_quantum.risk.sizing import calculate_position_size
 from aashu_quantum.risk.portfolio import assess_portfolio_positions
+from aashu_quantum.risk.correlation import analyze_correlation
+from aashu_quantum.risk.covariance import assess_portfolio_covariance
 from aashu_quantum.agents.multi_timeframe import analyze_multi_timeframe
 from aashu_quantum.quant.walk_forward import run_walk_forward, ema_crossover_signal
 from aashu_quantum.data.angelone import SESSION, AngelOneError
+from aashu_quantum.data.delta_exchange import PUBLIC_DELTA, DeltaExchangeError
 from aashu_quantum.data.angelone_stream_client import AngelOneLTPStream
 from aashu_quantum.research.angelone_report import analyze_verified_candles
 from aashu_quantum.research.multi_timeframe_report import analyze_verified_multi_timeframe
+from aashu_quantum.research.crypto_multi_timeframe import run_crypto_multi_timeframe_research
+from aashu_quantum.research.crypto_walk_forward import run_crypto_walk_forward
 
 MAX_BODY_BYTES = 1_000_000
 ANGELONE_STREAM = AngelOneLTPStream(SESSION.stream_credentials)
@@ -66,6 +71,15 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                                         "mode": "PAPER_ONLY", "live_orders_enabled": False})
         if method == "GET" and path == "/api/v1/markets":
             return _response(start_response, "200 OK", market_catalog())
+        if method == "GET" and path == "/api/v1/providers/delta/status":
+            return _response(start_response, "200 OK", PUBLIC_DELTA.status())
+        if method == "GET" and path == "/api/v1/providers/delta/ticker":
+            from urllib.parse import parse_qs
+            query = parse_qs(str(environ.get("QUERY_STRING", "")))
+            try:
+                return _response(start_response, "200 OK", PUBLIC_DELTA.ticker((query.get("symbol") or ["BTCUSD"])[0]))
+            except DeltaExchangeError as exc:
+                return _response(start_response, "400 Bad Request", {"error": str(exc)})
         if method == "GET" and path == "/api/v1/providers/angelone/status":
             return _response(start_response, "200 OK", SESSION.status())
         if method == "GET" and path == "/api/v1/providers/angelone/stream/status":
@@ -74,6 +88,46 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
             return _response(start_response, "200 OK", ANGELONE_STREAM.latest())
         if method == "GET" and path == "/api/v1/paper/portfolio":
             return _response(start_response, "200 OK", ledger.snapshot())
+        if method == "GET" and path == "/api/v1/paper/portfolio/live-valuation":
+            portfolio = ledger.snapshot()
+            marks = {}
+            sources = {}
+            for position in portfolio["positions"]:
+                symbol = position["symbol"]
+                try:
+                    quote = PUBLIC_DELTA.ticker(symbol)
+                    if quote.get("live_verified") is True:
+                        marks[symbol] = quote["last_price"]
+                        sources[symbol] = {
+                            "provider": quote["provider"],
+                            "data_kind": quote["data_kind"],
+                            "live_verified": True,
+                        }
+                except DeltaExchangeError:
+                    sources[symbol] = {
+                        "provider": "DELTA_EXCHANGE_INDIA",
+                        "data_kind": "UNAVAILABLE",
+                        "live_verified": False,
+                    }
+            valuation = ledger.valuation(marks)
+            valuation["provider_by_symbol"] = sources
+            all_marks_verified = (
+                valuation["complete"]
+                and len(sources) == len(portfolio["positions"])
+                and all(item.get("live_verified") is True for item in sources.values())
+            )
+            valuation["live_verified"] = all_marks_verified
+            valuation["data_kind"] = (
+                "DELTA_LIVE_PUBLIC_TICKER_MARKS" if all_marks_verified
+                else "NO_OPEN_POSITIONS" if not portfolio["positions"]
+                else "PARTIAL_OR_UNAVAILABLE_MARKS"
+            )
+            valuation["status"] = (
+                "LIVE_MARKS_COMPLETE" if all_marks_verified
+                else "NO_OPEN_POSITIONS" if not portfolio["positions"]
+                else "PARTIAL_OR_UNAVAILABLE"
+            )
+            return _response(start_response, "200 OK", valuation)
         if method == "GET" and path == "/api/v1/paper/trades.csv":
             body = ledger.export_trades_csv().encode("utf-8")
             start_response("200 OK", [("Content-Type", "text/csv; charset=utf-8"),
@@ -81,7 +135,7 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                                       ("Content-Length", str(len(body)))])
             return [body]
-        allowed_post = {"/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/backtest/walk-forward"}
+        allowed_post = {"/api/v1/providers/delta/candles", "/api/v1/providers/delta/multi-timeframe-research", "/api/v1/providers/angelone/connect", "/api/v1/providers/angelone/disconnect", "/api/v1/providers/angelone/quote", "/api/v1/providers/angelone/candles", "/api/v1/providers/angelone/research", "/api/v1/providers/angelone/multi-timeframe-research", "/api/v1/providers/angelone/stream/start", "/api/v1/providers/angelone/stream/stop", "/api/v1/research", "/api/v1/data/aggregate", "/api/v1/paper/orders", "/api/v1/paper/kill-switch", "/api/v1/paper/valuation", "/api/v1/risk/position-size", "/api/v1/research/multi-timeframe", "/api/v1/risk/portfolio-assessment", "/api/v1/risk/correlation", "/api/v1/risk/delta-correlation", "/api/v1/risk/delta-covariance", "/api/v1/risk/covariance", "/api/v1/backtest/walk-forward", "/api/v1/backtest/crypto-walk-forward"}
         if path not in allowed_post:
             return _response(start_response, "404 Not Found", {"error": "NOT_FOUND"})
         if method != "POST":
@@ -108,6 +162,27 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
             payload = json.loads(raw.decode("utf-8"))
             if not isinstance(payload, dict):
                 raise ValueError("request body must be a JSON object")
+            if path == "/api/v1/providers/delta/multi-timeframe-research":
+                try:
+                    symbol = payload.get("symbol", "BTCUSD")
+                    limit = payload.get("limit", 500)
+                    if isinstance(limit, bool) or not isinstance(limit, int) or not 60 <= limit <= 500:
+                        raise ValueError("limit must be an integer between 60 and 500")
+                    report = run_crypto_multi_timeframe_research(symbol, provider=PUBLIC_DELTA, limit=limit)
+                    return _response(start_response, "200 OK", report)
+                except (DeltaExchangeError, ValueError) as exc:
+                    return _response(start_response, "400 Bad Request", {"error": str(exc)})
+            if path == "/api/v1/providers/delta/candles":
+                try:
+                    market = PUBLIC_DELTA.candles(
+                        symbol=payload.get("symbol", "BTCUSD"),
+                        resolution=payload.get("resolution", "5m"),
+                        start=payload.get("start"), end=payload.get("end"),
+                        limit=payload.get("limit", 200),
+                    )
+                    return _response(start_response, "200 OK", market)
+                except DeltaExchangeError as exc:
+                    return _response(start_response, "400 Bad Request", {"error": str(exc)})
             if path == "/api/v1/providers/angelone/connect":
                 return _response(start_response, "200 OK", SESSION.connect(payload))
             if path == "/api/v1/providers/angelone/disconnect":
@@ -182,6 +257,162 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                 if not isinstance(enabled, bool):
                     raise ValueError("enabled must be boolean")
                 return _response(start_response, "200 OK", ledger.set_kill_switch(enabled))
+            if path == "/api/v1/risk/correlation":
+                prices = payload.get("prices")
+                if not isinstance(prices, dict):
+                    raise ValueError("prices must map each symbol to an aligned close-price array")
+                return _response(start_response, "200 OK", analyze_correlation(
+                    prices, windows=payload.get("windows", [7, 14, 30, 60, 90]),
+                    periods_per_day=payload.get("periods_per_day", 1),
+                ))
+            if path == "/api/v1/risk/covariance":
+                prices, weights = payload.get("prices"), payload.get("weights")
+                if not isinstance(prices, dict) or not isinstance(weights, dict):
+                    raise ValueError("prices and weights must be objects keyed by the same symbols")
+                return _response(start_response, "200 OK", assess_portfolio_covariance(prices, weights))
+            if path == "/api/v1/risk/delta-correlation":
+                symbols = payload.get("symbols")
+                if not isinstance(symbols, list) or not 2 <= len(symbols) <= 10:
+                    raise ValueError("symbols must contain between 2 and 10 Delta product symbols")
+                normalized = []
+                for symbol in symbols:
+                    if not isinstance(symbol, str):
+                        raise ValueError("each symbol must be a string")
+                    item = symbol.strip().upper()
+                    if not item or item in normalized:
+                        raise ValueError("symbols must be non-empty and unique")
+                    normalized.append(item)
+                resolution = payload.get("resolution", "1d")
+                if resolution != "1d":
+                    raise ValueError("Delta correlation currently requires 1d candles for reliable 7-90 day windows")
+                limit = payload.get("limit", 100)
+                if isinstance(limit, bool) or not isinstance(limit, int) or not 91 <= limit <= 500:
+                    raise ValueError("limit must be between 91 and 500 daily candles")
+                end = payload.get("end")
+                if end is None:
+                    end = int(datetime.now(ZoneInfo("UTC")).timestamp())
+                start = payload.get("start")
+                if start is None:
+                    start = end - 90 * 24 * 60 * 60
+                if isinstance(start, bool) or not isinstance(start, int) or isinstance(end, bool) or not isinstance(end, int):
+                    raise ValueError("start and end must be Unix timestamps in seconds")
+                if start <= 0 or end <= start or end - start > 90 * 24 * 60 * 60:
+                    raise ValueError("Delta correlation time range must be positive and no longer than 90 days")
+                timestamp_maps = {}
+                for symbol in normalized:
+                    market = PUBLIC_DELTA.candles(symbol=symbol, resolution=resolution,
+                                                  start=start, end=end, limit=limit)
+                    rows = market.get("candles", []) if isinstance(market, dict) else []
+                    if not isinstance(rows, list):
+                        rows = []
+                    clean_rows = {}
+                    for candle in rows:
+                        if not isinstance(candle, dict):
+                            continue
+                        try:
+                            stamp = candle.get("timestamp")
+                            close = candle.get("close")
+                            if isinstance(stamp, bool) or isinstance(close, bool):
+                                continue
+                            stamp, close = int(stamp), float(close)
+                            if stamp > 0 and close > 0 and close < float("inf"):
+                                clean_rows[stamp] = close
+                        except (TypeError, ValueError, OverflowError):
+                            continue
+                    timestamp_maps[symbol] = clean_rows
+                common = sorted(set.intersection(*(set(values) for values in timestamp_maps.values())))
+                if len(common) < 3:
+                    return _response(start_response, "200 OK", {
+                        "status": "INSUFFICIENT_ALIGNED_HISTORY", "symbols": normalized,
+                        "aligned_candles": len(common), "required_minimum": 3,
+                        "data_kind": "DELTA_PUBLIC_HISTORICAL_CANDLES",
+                        "live_verified": False, "live_orders_enabled": False,
+                        "warning": "Symbols do not have enough common daily candle timestamps; no correlation was fabricated.",
+                    })
+                prices = {symbol: [timestamp_maps[symbol][stamp] for stamp in common]
+                          for symbol in normalized}
+                analysis = analyze_correlation(
+                    prices, windows=payload.get("windows", [7, 14, 30, 60, 90]),
+                    periods_per_day=1,
+                )
+                analysis.update({
+                    "status": "OK", "provider": "DELTA_EXCHANGE_INDIA",
+                    "resolution": resolution, "aligned_candles": len(common),
+                    "first_aligned_timestamp": common[0], "last_aligned_timestamp": common[-1],
+                    "data_kind": "DELTA_PUBLIC_ALIGNED_DAILY_CLOSES",
+                    "live_verified": False, "live_orders_enabled": False,
+                    "warning": "Historical daily correlation only. It is not a trade signal or guaranteed hedge; live orders remain disabled.",
+                })
+                return _response(start_response, "200 OK", analysis)
+            if path == "/api/v1/risk/delta-covariance":
+                symbols = payload.get("symbols")
+                weights = payload.get("weights")
+                if not isinstance(symbols, list) or not 2 <= len(symbols) <= 10:
+                    raise ValueError("symbols must contain between 2 and 10 Delta product symbols")
+                if not isinstance(weights, dict):
+                    raise ValueError("weights must be an object keyed by symbol")
+                normalized = []
+                for symbol in symbols:
+                    if not isinstance(symbol, str):
+                        raise ValueError("each symbol must be a string")
+                    item = symbol.strip().upper()
+                    if not item or item in normalized:
+                        raise ValueError("symbols must be non-empty and unique")
+                    normalized.append(item)
+                if set(weights) != set(normalized):
+                    raise ValueError("weights must contain exactly the requested symbols")
+                limit = payload.get("limit", 100)
+                if isinstance(limit, bool) or not isinstance(limit, int) or not 91 <= limit <= 500:
+                    raise ValueError("limit must be between 91 and 500 daily candles")
+                end = payload.get("end")
+                if end is None:
+                    end = int(datetime.now(ZoneInfo("UTC")).timestamp())
+                start = payload.get("start")
+                if start is None:
+                    start = end - 90 * 24 * 60 * 60
+                if isinstance(start, bool) or not isinstance(start, int) or isinstance(end, bool) or not isinstance(end, int):
+                    raise ValueError("start and end must be Unix timestamps in seconds")
+                if start <= 0 or end <= start or end - start > 90 * 24 * 60 * 60:
+                    raise ValueError("Delta covariance time range must be positive and no longer than 90 days")
+                timestamp_maps = {}
+                for symbol in normalized:
+                    market = PUBLIC_DELTA.candles(symbol=symbol, resolution="1d",
+                                                  start=start, end=end, limit=limit)
+                    rows = market.get("candles", []) if isinstance(market, dict) else []
+                    clean_rows = {}
+                    if isinstance(rows, list):
+                        for candle in rows:
+                            if not isinstance(candle, dict):
+                                continue
+                            try:
+                                stamp, close = candle.get("timestamp"), candle.get("close")
+                                if isinstance(stamp, bool) or isinstance(close, bool):
+                                    continue
+                                stamp, close = int(stamp), float(close)
+                                if stamp > 0 and close > 0 and close < float("inf"):
+                                    clean_rows[stamp] = close
+                            except (TypeError, ValueError, OverflowError):
+                                continue
+                    timestamp_maps[symbol] = clean_rows
+                common = sorted(set.intersection(*(set(values) for values in timestamp_maps.values())))
+                if len(common) < 3:
+                    return _response(start_response, "200 OK", {
+                        "status": "INSUFFICIENT_ALIGNED_HISTORY", "symbols": normalized,
+                        "aligned_candles": len(common), "required_minimum": 3,
+                        "data_kind": "DELTA_PUBLIC_HISTORICAL_CANDLES",
+                        "live_verified": False, "live_orders_enabled": False,
+                        "warning": "Insufficient common timestamps; portfolio covariance not calculated.",
+                    })
+                prices = {symbol: [timestamp_maps[symbol][stamp] for stamp in common]
+                          for symbol in normalized}
+                result = assess_portfolio_covariance(prices, weights)
+                result.update({
+                    "provider": "DELTA_EXCHANGE_INDIA", "resolution": "1d",
+                    "aligned_candles": len(common),
+                    "first_aligned_timestamp": common[0], "last_aligned_timestamp": common[-1],
+                    "data_kind": "DELTA_PUBLIC_ALIGNED_DAILY_CLOSES",
+                })
+                return _response(start_response, "200 OK", result)
             if path == "/api/v1/risk/portfolio-assessment":
                 positions = payload.get("positions")
                 if not isinstance(positions, list):
@@ -206,6 +437,21 @@ def create_app(database_path: str | Path | None = None) -> Callable[..., Iterabl
                     quantity_step=payload.get("quantity_step", 1.0),
                 )
                 return _response(start_response, "200 OK" if result["approved"] else "400 Bad Request", result)
+            if path == "/api/v1/backtest/crypto-walk-forward":
+                candles = payload.get("candles")
+                if not isinstance(candles, list):
+                    raise ValueError("candles must be an array")
+                result = run_crypto_walk_forward(
+                    payload.get("symbol", "BTCUSD"), candles,
+                    timeframe=payload.get("timeframe", "5m"),
+                    train_size=payload.get("train_size", 60),
+                    test_size=payload.get("test_size", 20),
+                    step_size=payload.get("step_size"),
+                    initial_cash=payload.get("initial_cash", 100_000.0),
+                    fee_rate=payload.get("fee_rate", 0.0005),
+                    slippage_rate=payload.get("slippage_rate", 0.0005),
+                )
+                return _response(start_response, "200 OK", result)
             if path == "/api/v1/backtest/walk-forward":
                 candles = payload.get("candles")
                 if not isinstance(candles, list):

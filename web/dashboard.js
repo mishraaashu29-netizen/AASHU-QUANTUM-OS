@@ -119,6 +119,9 @@ function renderPaperPortfolio(portfolio) {
   byId("paper-cash").textContent = money(portfolio.cash);
   byId("paper-pnl").textContent = money(portfolio.realized_pnl_after_fees);
   byId("paper-fees").textContent = money(portfolio.fees_paid);
+  const complete = portfolio.complete === true;
+  byId("paper-unrealized").textContent = complete ? money(portfolio.unrealized_pnl) : "—";
+  byId("paper-total-pnl").textContent = complete ? money(portfolio.total_pnl_after_fees) : "—";
   const positions = byId("paper-positions");
   positions.replaceChildren();
   if (!portfolio.positions.length) {
@@ -145,8 +148,11 @@ function renderPaperPortfolio(portfolio) {
 
 async function refreshPaperPortfolio() {
   try {
-    const portfolio = await api("/api/v1/paper/portfolio");
+    const portfolio = await api("/api/v1/paper/portfolio/live-valuation");
     renderPaperPortfolio(portfolio);
+    if (portfolio.complete !== true && portfolio.positions.length) {
+      byId("paper-status").textContent = `Live valuation incomplete: ${portfolio.missing_symbols.join(", ")} — P&L hidden until verified marks arrive.`;
+    }
   } catch (error) {
     byId("paper-status").textContent = `Portfolio load failed: ${error.message}`;
   }

@@ -56,6 +56,16 @@ def run_backtest(
         item = {"timestamp": stamp}
         for key in ("open", "high", "low", "close"):
             item[key] = _number(row, key, i)
+        # Preserve optional volume for volume-aware strategies. The generic
+        # simulator does not require it, but must not silently discard it.
+        if "volume" in row:
+            try:
+                volume = float(row["volume"])
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"candle {i} volume must be numeric") from exc
+            if not math.isfinite(volume) or volume < 0:
+                raise ValueError(f"candle {i} volume must be finite and non-negative")
+            item["volume"] = volume
         if item["high"] < max(item["open"], item["low"], item["close"]):
             raise ValueError(f"candle {i} has inconsistent high")
         if item["low"] > min(item["open"], item["high"], item["close"]):
